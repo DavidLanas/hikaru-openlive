@@ -351,6 +351,27 @@ mod tests {
     }
 
     #[test]
+    fn test_macro_has_no_inspector_and_macro4_has_inspector() {
+        assert!(!ModulatorKind::Macro.has_inspector());
+        assert!(ModulatorKind::Macro4.has_inspector());
+
+        let mut bay = DeviceModulatorBay::empty();
+        let macro_id = bay.add_modulator(ModulatorKind::Macro);
+        assert_eq!(bay.selected_slot_id, None);
+        assert!(!bay.has_selected_inspector());
+
+        // Even if selected_slot_id is forced to Macro, inspector remains disabled
+        bay.selected_slot_id = Some(macro_id);
+        assert!(!bay.has_selected_inspector());
+        let collapsed_w = bay.width_px();
+
+        let m4_id = bay.add_modulator(ModulatorKind::Macro4);
+        assert_eq!(bay.selected_slot_id, Some(m4_id));
+        assert!(bay.has_selected_inspector());
+        assert!(bay.width_px() > collapsed_w);
+    }
+
+    #[test]
     fn test_block1_modulators_beat_lfo_math_mix_quantize_select4_polynom() {
         use hikaru_dsp::effects::lfo::{LfoWaveform, SyncRate};
 

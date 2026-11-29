@@ -125,7 +125,8 @@ pub fn render_device_modulator_bay(
         let any_map_active = (0..num_outs as u8)
             .any(|o| is_bay_mapping_active(track_idx, slot_idx, mod_id, o));
 
-        let is_selected = selected_id == Some(mod_id);
+        let has_inspector = m.kind.has_inspector();
+        let is_selected = has_inspector && selected_id == Some(mod_id);
         let border = if any_map_active {
             MOD_ARROW_CYAN
         } else if is_selected {
@@ -196,14 +197,19 @@ pub fn render_device_modulator_bay(
         }
 
         let title_r = Rect::from_min_max(pos2(pwr_r.max.x + 1.0, hdr_r.min.y), pos2(del_r.min.x, hdr_r.max.y));
+        let title_hover_text = if has_inspector {
+            format!("{} — Click to toggle expanded panel", m.kind.meta().name)
+        } else {
+            m.kind.meta().name.to_string()
+        };
         let title_resp = ui
             .interact(
                 title_r,
                 ui.id().with(("bay_title", track_idx, slot_idx, mod_id)),
                 Sense::click(),
             )
-            .on_hover_text(format!("{} — Click to select / edit parameters", m.kind.meta().name));
-        if title_resp.hovered() {
+            .on_hover_text(title_hover_text);
+        if has_inspector && title_resp.hovered() {
             ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
         }
         p.text(
@@ -220,38 +226,57 @@ pub fn render_device_modulator_bay(
             },
         );
 
-        if title_resp.clicked() {
+        if has_inspector && title_resp.clicked() {
             toggle_select_id = Some(mod_id);
         }
 
-        // Subtle Bitwig-style '>' / '<' chevron on the right edge of the modulator cell
-        let chev_x = cell_rect.max.x - 4.0;
-        let chev_y = cell_rect.center().y;
-        let chev_col = if is_selected {
-            MOD_ORANGE
-        } else if cell_hovered {
-            KNOB_WHITE
-        } else {
-            theme::TEXT_MUTED
-        };
-        if is_selected {
-            p.line_segment(
-                [pos2(chev_x + 1.5, chev_y - 2.5), pos2(chev_x - 1.0, chev_y)],
-                Stroke::new(1.1_f32, chev_col),
+        // Bitwig-style '>' / '<' chevron on the right edge (only for modulators with an expanded panel)
+        if has_inspector {
+            let chev_r = Rect::from_min_max(
+                pos2(cell_rect.max.x - 8.0, hdr_r.max.y),
+                pos2(cell_rect.max.x, cell_rect.max.y - 16.0),
             );
-            p.line_segment(
-                [pos2(chev_x - 1.0, chev_y), pos2(chev_x + 1.5, chev_y + 2.5)],
-                Stroke::new(1.1_f32, chev_col),
-            );
-        } else {
-            p.line_segment(
-                [pos2(chev_x - 1.5, chev_y - 2.5), pos2(chev_x + 1.0, chev_y)],
-                Stroke::new(1.1_f32, chev_col),
-            );
-            p.line_segment(
-                [pos2(chev_x + 1.0, chev_y), pos2(chev_x - 1.5, chev_y + 2.5)],
-                Stroke::new(1.1_f32, chev_col),
-            );
+            let chev_resp = ui
+                .interact(
+                    chev_r,
+                    ui.id().with(("bay_chev", track_idx, slot_idx, mod_id)),
+                    Sense::click(),
+                )
+                .on_hover_text("Toggle expanded state");
+            if chev_resp.hovered() {
+                ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+            }
+            if chev_resp.clicked() {
+                toggle_select_id = Some(mod_id);
+            }
+            let chev_x = cell_rect.max.x - 4.0;
+            let chev_y = cell_rect.center().y;
+            let chev_col = if is_selected {
+                MOD_ORANGE
+            } else if chev_resp.hovered() || cell_hovered {
+                KNOB_WHITE
+            } else {
+                theme::TEXT_MUTED
+            };
+            if is_selected {
+                p.line_segment(
+                    [pos2(chev_x + 1.5, chev_y - 2.5), pos2(chev_x - 1.0, chev_y)],
+                    Stroke::new(1.1_f32, chev_col),
+                );
+                p.line_segment(
+                    [pos2(chev_x - 1.0, chev_y), pos2(chev_x + 1.5, chev_y + 2.5)],
+                    Stroke::new(1.1_f32, chev_col),
+                );
+            } else {
+                p.line_segment(
+                    [pos2(chev_x - 1.5, chev_y - 2.5), pos2(chev_x + 1.0, chev_y)],
+                    Stroke::new(1.1_f32, chev_col),
+                );
+                p.line_segment(
+                    [pos2(chev_x + 1.0, chev_y), pos2(chev_x - 1.5, chev_y + 2.5)],
+                    Stroke::new(1.1_f32, chev_col),
+                );
+            }
         }
 
         // --- Body control (depends on ModulatorKind) ---
@@ -362,7 +387,7 @@ pub fn render_device_modulator_bay(
     if let Some(sel_id) = bay.selected_slot_id {
         let insp_x = origin.x + bay.column_count() as f32 * (BAY_COL_WIDTH + BAY_GAP);
         let insp_rect = Rect::from_min_size(pos2(insp_x, origin.y), vec2(BAY_INSPECTOR_WIDTH, total_h));
-        if let Some(sel_slot) = bay.slots.iter_mut().find(|s| s.id == sel_id) {
+        if let Some(sel_slot) = bay.slots.iter_mut().find(|s| s.id == sel_id && s.kind.has_inspector()) {
             let p = ui.painter().clone();
             p.rect_filled(insp_rect, 4.0, Color32::from_rgb(0x28, 0x2A, 0x30));
             p.rect_stroke(
@@ -374,6 +399,8 @@ pub fn render_device_modulator_bay(
             let inner = insp_rect.shrink(5.0);
             if sel_slot.kind == ModulatorKind::ClassicLfo {
                 render_classic_lfo_inline(ui, inner, sel_slot, track_idx, slot_idx, &mut dirty);
+            } else if sel_slot.kind == ModulatorKind::Macro4 {
+                render_macro4_inline(ui, inner, sel_slot, track_idx, slot_idx, &mut dirty);
             } else {
                 let mut insp_ui = ui.new_child(egui::UiBuilder::new().max_rect(inner));
                 egui::ScrollArea::vertical()
@@ -775,8 +802,15 @@ fn render_slot_body(
             );
         }
         ModulatorKind::Macro => {
-            let knob_d = rect.height().min(rect.width()).clamp(22.0, 28.0);
-            let knob_r = Rect::from_center_size(rect.center(), vec2(knob_d, knob_d));
+            let bip_w = 12.0;
+            let gap = 2.0;
+            let knob_d = rect.height().min(rect.width() - bip_w - gap).clamp(20.0, 26.0);
+            let total_w = knob_d + gap + bip_w;
+            let start_x = rect.center().x - total_w * 0.5;
+            let knob_r = Rect::from_center_size(
+                pos2(start_x + knob_d * 0.5, rect.center().y),
+                vec2(knob_d, knob_d),
+            );
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(knob_r));
             let (_, changed) = modulatable_bay_mod_knob(
                 &mut child,
@@ -799,8 +833,61 @@ fn render_slot_body(
             if changed {
                 *dirty = true;
             }
+
+            let bip_r = Rect::from_center_size(
+                pos2(knob_r.max.x + gap + bip_w * 0.5, rect.center().y),
+                vec2(bip_w, 14.0),
+            );
+            let bip_resp = ui
+                .interact(
+                    bip_r,
+                    ui.id().with(("bay_macro_bip", track_idx, slot_idx, m.id)),
+                    Sense::click(),
+                )
+                .on_hover_text("Toggle Bipolar (±)");
+            if bip_resp.hovered() {
+                ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+            }
+            if bip_resp.clicked() {
+                m.macro_bipolar = !m.macro_bipolar;
+                *dirty = true;
+            }
+            if m.macro_bipolar || bip_resp.hovered() {
+                p.rect_filled(
+                    bip_r,
+                    2.0,
+                    if m.macro_bipolar {
+                        Color32::from_rgba_unmultiplied(0x46, 0xC8, 0xF5, 36)
+                    } else {
+                        Color32::from_rgb(0x32, 0x35, 0x3D)
+                    },
+                );
+            }
+            p.text(
+                bip_r.center(),
+                Align2::CENTER_CENTER,
+                "±",
+                fonts::semibold(10.0),
+                if m.macro_bipolar {
+                    MOD_ARROW_CYAN
+                } else if bip_resp.hovered() {
+                    KNOB_WHITE
+                } else {
+                    theme::TEXT_MUTED
+                },
+            );
         }
         ModulatorKind::Macro4 => {
+            let bg_resp = ui
+                .interact(
+                    rect,
+                    ui.id().with(("bay_m4_bg", track_idx, slot_idx, m.id)),
+                    Sense::click(),
+                )
+                .on_hover_text("Macro-4 — Double-click or Alt+Click to toggle expanded panel");
+            if bg_resp.double_clicked() || (bg_resp.clicked() && ui.input(|i| i.modifiers.alt)) {
+                *toggle_select_id = Some(m.id);
+            }
             let gap = 2.0;
             let cw = (rect.width() - gap) * 0.5;
             let ch = (rect.height() - gap) * 0.5;
@@ -2633,23 +2720,7 @@ fn render_modulator_inspector(
             }
         }
         ModulatorKind::Macro => {
-            if modulatable_bay_mod_slider(
-                ui,
-                &mut m.macro_value,
-                0.0..=1.0,
-                false,
-                "",
-                "Value",
-                track_idx,
-                slot_idx,
-                m.id,
-                0,
-            ) {
-                *dirty = true;
-            }
-            if ui.checkbox(&mut m.macro_bipolar, "Bipolar (±)").changed() {
-                *dirty = true;
-            }
+            // Macro (normal) has no expanded inspector panel in Bitwig; ± is inline on the cell.
         }
         ModulatorKind::Macro4 => {
             let labels = ["M1", "M2", "M3", "M4"];
@@ -4092,4 +4163,141 @@ fn render_classic_lfo_inline(
     let dot_x = prev_r.min.x + 2.0 + m.lfo_last_phase * (prev_r.width() - 4.0);
     let dot_y = cy - m.last_outputs[0].clamp(-1.0, 1.0) * amp;
     ui.painter().circle_filled(pos2(dot_x, dot_y), 1.8, Color32::WHITE);
+}
+
+/// Panel desplegable inline de `Macro-4` (estilo Bitwig: 4 perillas verticales con nombre y botón `±`).
+fn render_macro4_inline(
+    ui: &mut Ui,
+    inner: Rect,
+    m: &mut ModulatorSlotState,
+    track_idx: usize,
+    slot_idx: usize,
+    dirty: &mut bool,
+) {
+    let p = ui.painter().clone();
+
+    let hdr_r = Rect::from_min_size(inner.min, vec2(inner.width(), 14.0));
+    p.text(
+        pos2(hdr_r.min.x + 2.0, hdr_r.center().y),
+        Align2::LEFT_CENTER,
+        "Macro-4",
+        fonts::semibold(10.0),
+        MOD_ORANGE,
+    );
+
+    let top_y = hdr_r.max.y + 4.0;
+    let avail_h = (inner.max.y - top_y).max(100.0);
+    let row_gap = 3.0_f32;
+    let row_h = ((avail_h - row_gap * 3.0) / 4.0).max(22.0);
+    let knob_d = (row_h - 4.0).clamp(18.0, 28.0);
+    let col = if m.enabled {
+        MOD_ARROW_CYAN
+    } else {
+        theme::TEXT_MUTED
+    };
+    let labels = ["M1", "M2", "M3", "M4"];
+
+    for i in 0..4 {
+        let row_y = top_y + i as f32 * (row_h + row_gap);
+        let row_r = Rect::from_min_size(pos2(inner.min.x, row_y), vec2(inner.width(), row_h));
+        p.rect_filled(row_r, 3.0, CELL_WELL_BG);
+
+        let knob_r = Rect::from_center_size(
+            pos2(row_r.min.x + 6.0 + knob_d * 0.5, row_r.center().y),
+            vec2(knob_d, knob_d),
+        );
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(knob_r));
+        let (knob_resp, changed) = modulatable_bay_mod_knob(
+            &mut child,
+            knob_d,
+            &mut m.macro4_values[i],
+            0.0..=1.0,
+            0.5,
+            col,
+            m.macro4_bipolar[i],
+            track_idx,
+            slot_idx,
+            m.id,
+            i as u8,
+            labels[i],
+        );
+        if changed {
+            *dirty = true;
+        }
+
+        let bip_w = 22.0_f32;
+        let bip_r = Rect::from_center_size(
+            pos2(row_r.max.x - 6.0 - bip_w * 0.5, row_r.center().y),
+            vec2(bip_w, (row_h - 6.0).clamp(14.0, 20.0)),
+        );
+        let bip_resp = ui
+            .interact(
+                bip_r,
+                ui.id().with(("bay_m4_insp_bip", track_idx, slot_idx, m.id, i)),
+                Sense::click(),
+            )
+            .on_hover_text("Toggle Bipolar (±)");
+        if bip_resp.hovered() {
+            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+        }
+        if bip_resp.clicked() {
+            m.macro4_bipolar[i] = !m.macro4_bipolar[i];
+            *dirty = true;
+        }
+        let is_bip = m.macro4_bipolar[i];
+        p.rect_filled(
+            bip_r,
+            2.5,
+            if is_bip {
+                Color32::from_rgba_unmultiplied(0x46, 0xC8, 0xF5, 38)
+            } else if bip_resp.hovered() {
+                Color32::from_rgb(0x36, 0x3A, 0x44)
+            } else {
+                Color32::from_rgb(0x24, 0x26, 0x2C)
+            },
+        );
+        p.rect_stroke(
+            bip_r,
+            2.5,
+            Stroke::new(
+                1.0_f32,
+                if is_bip {
+                    MOD_ARROW_CYAN
+                } else {
+                    CELL_BORDER
+                },
+            ),
+            egui::StrokeKind::Inside,
+        );
+        p.text(
+            bip_r.center(),
+            Align2::CENTER_CENTER,
+            "±",
+            fonts::semibold(10.5),
+            if is_bip {
+                MOD_ARROW_CYAN
+            } else {
+                theme::TEXT_SECONDARY
+            },
+        );
+
+        let val_pct = if is_bip {
+            (m.macro4_values[i] * 2.0 - 1.0) * 100.0
+        } else {
+            m.macro4_values[i] * 100.0
+        };
+        let text_x = knob_r.max.x + 8.0;
+        p.text(
+            pos2(text_x, row_r.center().y),
+            Align2::LEFT_CENTER,
+            format!("{}  {:.0}%", labels[i], val_pct),
+            fonts::semibold(9.5),
+            if m.enabled {
+                KNOB_WHITE
+            } else {
+                theme::TEXT_MUTED
+            },
+        );
+        knob_resp.on_hover_text(format!("{}: {:.0}%", labels[i], val_pct));
+    }
 }

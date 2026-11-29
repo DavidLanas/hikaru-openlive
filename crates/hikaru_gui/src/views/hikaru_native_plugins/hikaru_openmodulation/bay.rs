@@ -177,6 +177,12 @@ impl ModulatorKind {
             .unwrap_or(&MODULATOR_CATALOG[0])
     }
 
+    /// Indica si el modulador tiene panel desplegable / inspector inline (como Bitwig `ALT+CLICK` / doble click).
+    /// En Bitwig, el `Macro` normal no tiene menú desplegable interno, mientras que `Macro-4` sí.
+    pub fn has_inspector(self) -> bool {
+        !matches!(self, Self::Macro)
+    }
+
     pub fn from_name(name: &str) -> Option<Self> {
         let lower = name.trim().to_ascii_lowercase();
         match lower.as_str() {
@@ -2741,7 +2747,7 @@ impl DeviceModulatorBay {
         let id = self.next_id;
         self.next_id = self.next_id.saturating_add(1);
         self.slots.push(ModulatorSlotState::new(id, kind));
-        self.selected_slot_id = Some(id);
+        self.selected_slot_id = if kind.has_inspector() { Some(id) } else { None };
         id
     }
 
@@ -2761,7 +2767,7 @@ impl DeviceModulatorBay {
     /// Indica si hay un modulador seleccionado cuyo inspector inline debe mostrarse junto al bay.
     pub fn has_selected_inspector(&self) -> bool {
         self.selected_slot_id
-            .map(|id| self.slots.iter().any(|s| s.id == id))
+            .map(|id| self.slots.iter().any(|s| s.id == id && s.kind.has_inspector()))
             .unwrap_or(false)
     }
 
