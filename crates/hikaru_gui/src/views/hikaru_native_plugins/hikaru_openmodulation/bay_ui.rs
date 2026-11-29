@@ -4,14 +4,17 @@
 use egui::{
     pos2, vec2, Align2, Color32, CursorIcon, Key, Painter, Pos2, Rect, RichText, Sense, Stroke, Ui,
 };
-use hikaru_dsp::effects::lfo::{evaluate_waveform, LfoSyncMode, LfoWaveform, SyncRate};
+use hikaru_dsp::effects::lfo::{
+    evaluate_waveform, BeatModifier, LfoSyncMode, LfoWaveform, SyncRate,
+};
 
 use crate::theme;
 use crate::ui::fonts;
 
 use super::bay::{
     clear_bay_routes_for_modulator, evaluate_bay_slots_snapshot, update_bay_state, MathOp,
-    ModulatorKind, ModulatorSlotState, BAY_COL_WIDTH, BAY_GAP, BAY_SLOTS_PER_COL,
+    ModulatorKind, ModulatorSlotState, BAY_COL_WIDTH, BAY_GAP, BAY_INSPECTOR_WIDTH,
+    BAY_SLOTS_PER_COL,
 };
 use super::lfo_mod::{
     clear_mapping_mode, clock_time_secs, get_global_transport, is_bay_mapping_active,
@@ -71,7 +74,9 @@ pub fn render_device_modulator_bay(
     let mut bay = evaluate_bay_slots_snapshot(track_idx, slot_idx, &transport);
     let mut dirty = false;
     let mut remove_id: Option<u32> = None;
+    let mut toggle_select_id: Option<u32> = None;
     let mut any_lfo_active = false;
+    let selected_id = bay.selected_slot_id;
 
     let cell_h = ((total_h - BAY_GAP * (BAY_SLOTS_PER_COL as f32 - 1.0))
         / BAY_SLOTS_PER_COL as f32)
@@ -120,8 +125,11 @@ pub fn render_device_modulator_bay(
         let any_map_active = (0..num_outs as u8)
             .any(|o| is_bay_mapping_active(track_idx, slot_idx, mod_id, o));
 
+        let is_selected = selected_id == Some(mod_id);
         let border = if any_map_active {
             MOD_ARROW_CYAN
+        } else if is_selected {
+            MOD_ORANGE
         } else if m.enabled {
             CELL_BORDER_ACTIVE
         } else {
@@ -131,7 +139,7 @@ pub fn render_device_modulator_bay(
         p.rect_filled(cell_rect, 3.0, CELL_BG);
         p.rect_stroke(cell_rect, 3.0, Stroke::new(1.0_f32, border), egui::StrokeKind::Inside);
 
-        // --- Header row: power dot + name (click opens inspector popover) + close × ---
+        // --- Header row: power dot + name (click toggles inline inspector) + close × ---
         let hdr_r = Rect::from_min_size(
             cell_rect.min + vec2(3.0, 2.0),
             vec2(cell_rect.width() - 6.0, 13.0),
@@ -194,7 +202,7 @@ pub fn render_device_modulator_bay(
                 ui.id().with(("bay_title", track_idx, slot_idx, mod_id)),
                 Sense::click(),
             )
-            .on_hover_text(format!("{} — Click to edit parameters", m.kind.meta().name));
+            .on_hover_text(format!("{} — Click to select / edit parameters", m.kind.meta().name));
         if title_resp.hovered() {
             ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
         }
@@ -203,34 +211,66 @@ pub fn render_device_modulator_bay(
             Align2::LEFT_CENTER,
             m.kind.meta().short_name,
             fonts::semibold(8.0),
-            if m.enabled {
+            if is_selected {
+                MOD_ORANGE
+            } else if m.enabled {
                 KNOB_WHITE
             } else {
                 theme::TEXT_MUTED
             },
         );
 
-        let popup_id = ui.id().with(("bay_inspector", track_idx, slot_idx, mod_id));
         if title_resp.clicked() {
-            ui.memory_mut(|mem| mem.toggle_popup(popup_id));
+            toggle_select_id = Some(mod_id);
         }
-        egui::popup_below_widget(
-            ui,
-            popup_id,
-            &title_resp,
-            egui::PopupCloseBehavior::CloseOnClickOutside,
-            |pop_ui| {
-                render_modulator_inspector(pop_ui, m, track_idx, slot_idx, &mut dirty);
-            },
-        );
+
+        // Subtle Bitwig-style '>' / '<' chevron on the right edge of the modulator cell
+        let chev_x = cell_rect.max.x - 4.0;
+        let chev_y = cell_rect.center().y;
+        let chev_col = if is_selected {
+            MOD_ORANGE
+        } else if cell_hovered {
+            KNOB_WHITE
+        } else {
+            theme::TEXT_MUTED
+        };
+        if is_selected {
+            p.line_segment(
+                [pos2(chev_x + 1.5, chev_y - 2.5), pos2(chev_x - 1.0, chev_y)],
+                Stroke::new(1.1_f32, chev_col),
+            );
+            p.line_segment(
+                [pos2(chev_x - 1.0, chev_y), pos2(chev_x + 1.5, chev_y + 2.5)],
+                Stroke::new(1.1_f32, chev_col),
+            );
+        } else {
+            p.line_segment(
+                [pos2(chev_x - 1.5, chev_y - 2.5), pos2(chev_x + 1.0, chev_y)],
+                Stroke::new(1.1_f32, chev_col),
+            );
+            p.line_segment(
+                [pos2(chev_x + 1.0, chev_y), pos2(chev_x - 1.5, chev_y + 2.5)],
+                Stroke::new(1.1_f32, chev_col),
+            );
+        }
 
         // --- Body control (depends on ModulatorKind) ---
         let arrow_h = if num_outs > 4 { 21.0 } else { 15.0 };
         let body_r = Rect::from_min_max(
             pos2(cell_rect.min.x + 4.0, hdr_r.max.y + 2.0),
-            pos2(cell_rect.max.x - 4.0, cell_rect.max.y - arrow_h - 3.0),
+            pos2(cell_rect.max.x - 6.0, cell_rect.max.y - arrow_h - 3.0),
         );
-        render_slot_body(ui, body_r, m, outs[0], time_secs, track_idx, slot_idx, &mut dirty);
+        render_slot_body(
+            ui,
+            body_r,
+            m,
+            outs[0],
+            time_secs,
+            track_idx,
+            slot_idx,
+            &mut dirty,
+            &mut toggle_select_id,
+        );
 
         // --- Bottom Cyan Mapping Arrow Strip (`●→`, supports 1..8 outputs) ---
         let arrow_strip_r = Rect::from_min_max(
@@ -307,6 +347,43 @@ pub fn render_device_modulator_bay(
         bay.remove_modulator(id);
         clear_bay_routes_for_modulator(track_idx, slot_idx, id);
         dirty = true;
+    }
+
+    if let Some(id) = toggle_select_id {
+        if bay.selected_slot_id == Some(id) {
+            bay.selected_slot_id = None;
+        } else {
+            bay.selected_slot_id = Some(id);
+        }
+        dirty = true;
+    }
+
+    // --- Inline Modulator Inspector Panel (rendered right next to the bay columns) ---
+    if let Some(sel_id) = bay.selected_slot_id {
+        let insp_x = origin.x + bay.column_count() as f32 * (BAY_COL_WIDTH + BAY_GAP);
+        let insp_rect = Rect::from_min_size(pos2(insp_x, origin.y), vec2(BAY_INSPECTOR_WIDTH, total_h));
+        if let Some(sel_slot) = bay.slots.iter_mut().find(|s| s.id == sel_id) {
+            let p = ui.painter().clone();
+            p.rect_filled(insp_rect, 4.0, Color32::from_rgb(0x28, 0x2A, 0x30));
+            p.rect_stroke(
+                insp_rect,
+                4.0,
+                Stroke::new(1.0_f32, Color32::from_rgb(0x4A, 0x4E, 0x58)),
+                egui::StrokeKind::Inside,
+            );
+            let inner = insp_rect.shrink(5.0);
+            if sel_slot.kind == ModulatorKind::ClassicLfo {
+                render_classic_lfo_inline(ui, inner, sel_slot, track_idx, slot_idx, &mut dirty);
+            } else {
+                let mut insp_ui = ui.new_child(egui::UiBuilder::new().max_rect(inner));
+                egui::ScrollArea::vertical()
+                    .id_salt(("bay_insp_scroll", track_idx, slot_idx, sel_id))
+                    .max_height(inner.height())
+                    .show(&mut insp_ui, |scroll_ui| {
+                        render_modulator_inspector(scroll_ui, sel_slot, track_idx, slot_idx, &mut dirty);
+                    });
+            }
+        }
     }
 
     let consumed_w = bay.width_px();
@@ -574,12 +651,17 @@ fn render_slot_body(
     track_idx: usize,
     slot_idx: usize,
     dirty: &mut bool,
+    toggle_select_id: &mut Option<u32>,
 ) {
     let p = ui.painter().clone();
     match m.kind {
         ModulatorKind::ClassicLfo => {
-            // Mini waveform oscilloscope (click cycles waveform)
+            // Mini waveform oscilloscope (click toggles inline inspector, drag vertical adjusts Hz)
             p.rect_filled(rect, 2.0, CELL_WELL_BG);
+            let rate_str = match m.lfo_sync_mode {
+                LfoSyncMode::FreeHz => format!("{:.2} Hz", m.lfo_rate_hz),
+                LfoSyncMode::TempoSync => format!("{} ({})", m.lfo_sync_rate.label(), m.lfo_beat_modifier.label()),
+            };
             let resp = ui
                 .interact(
                     rect,
@@ -587,20 +669,15 @@ fn render_slot_body(
                     Sense::click_and_drag(),
                 )
                 .on_hover_text(format!(
-                    "{} ({:.2} Hz) — Click: cycle waveform • Drag vertical: rate",
+                    "Classic LFO: {} ({}) — Click: select modulator • Drag vertical: rate",
                     m.lfo_waveform.label(),
-                    m.lfo_rate_hz
+                    rate_str,
                 ));
             if resp.clicked() {
-                let idx = LfoWaveform::ALL
-                    .iter()
-                    .position(|&w| w == m.lfo_waveform)
-                    .unwrap_or(0);
-                m.lfo_waveform = LfoWaveform::ALL[(idx + 1) % LfoWaveform::ALL.len()];
-                *dirty = true;
+                *toggle_select_id = Some(m.id);
             } else if resp.dragged() {
                 let delta = -resp.drag_delta().y * 0.015;
-                m.lfo_rate_hz = (m.lfo_rate_hz * (1.0 + delta)).clamp(0.05, 25.0);
+                m.lfo_rate_hz = (m.lfo_rate_hz * (1.0 + delta)).clamp(0.02, 30.0);
                 *dirty = true;
             }
             if resp.hovered() {
@@ -3358,4 +3435,661 @@ fn render_clock_mode_controls(ui: &mut Ui, m: &mut ModulatorSlotState, dirty: &m
             }
         }
     }
+}
+
+fn compact_bar_drag(
+    ui: &mut Ui,
+    id: egui::Id,
+    rect: Rect,
+    val: &mut f32,
+    range: std::ops::RangeInclusive<f32>,
+    default_val: f32,
+    logarithmic: bool,
+    display_text: String,
+    tooltip: &str,
+) -> bool {
+    let min = *range.start();
+    let max = *range.end();
+    let mut changed = false;
+
+    let resp = ui
+        .interact(rect, id, Sense::click_and_drag())
+        .on_hover_text(tooltip);
+    if resp.hovered() || resp.dragged() {
+        ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
+    }
+    if resp.double_clicked() {
+        *val = default_val.clamp(min, max);
+        changed = true;
+    } else if resp.dragged() {
+        let delta = (resp.drag_delta().x - resp.drag_delta().y * 0.5) / rect.width().max(40.0);
+        if logarithmic && min > 0.0 {
+            let log_min = min.ln();
+            let log_max = max.ln();
+            let t = ((*val).clamp(min, max).ln() - log_min) / (log_max - log_min);
+            let next_t = (t + delta).clamp(0.0, 1.0);
+            *val = (log_min + next_t * (log_max - log_min)).exp().clamp(min, max);
+        } else {
+            *val = (*val + delta * (max - min)).clamp(min, max);
+        }
+        changed = true;
+    }
+
+    let norm = if logarithmic && min > 0.0 {
+        (((*val).clamp(min, max).ln() - min.ln()) / (max.ln() - min.ln())).clamp(0.0, 1.0)
+    } else {
+        ((*val - min) / (max - min).max(1e-6)).clamp(0.0, 1.0)
+    };
+
+    let p = ui.painter();
+    p.rect_filled(rect, 2.5, CELL_WELL_BG);
+    if norm > 0.005 {
+        let fill_w = (rect.width() - 2.0) * norm;
+        let fill_r = Rect::from_min_size(
+            pos2(rect.min.x + 1.0, rect.min.y + 1.0),
+            vec2(fill_w.max(2.0), rect.height() - 2.0),
+        );
+        p.rect_filled(fill_r, 1.5, MOD_ORANGE);
+    }
+    p.rect_stroke(
+        rect,
+        2.5,
+        Stroke::new(
+            1.0_f32,
+            if resp.hovered() || resp.dragged() {
+                Color32::from_rgb(0x6E, 0x74, 0x82)
+            } else {
+                CELL_BORDER
+            },
+        ),
+        egui::StrokeKind::Inside,
+    );
+    p.text(
+        pos2(rect.max.x - 5.0, rect.center().y),
+        Align2::RIGHT_CENTER,
+        display_text,
+        fonts::semibold(9.0),
+        KNOB_WHITE,
+    );
+
+    changed
+}
+
+fn paint_rate_mode_icon(p: &Painter, rect: Rect, mode_idx: usize, color: Color32) {
+    let c = rect.center();
+    let stroke = Stroke::new(1.25_f32, color);
+    match mode_idx {
+        // 0: Hertz (circular arrow / clock-cycle icon)
+        0 => {
+            let r = 4.5_f32;
+            let steps = 16;
+            let mut pts = Vec::with_capacity(steps + 1);
+            for i in 0..=steps {
+                let a = (i as f32 / steps as f32) * std::f32::consts::TAU * 0.78 - 0.5;
+                pts.push(pos2(c.x + a.cos() * r, c.y + a.sin() * r));
+            }
+            p.add(egui::Shape::line(pts, stroke));
+            p.circle_filled(pos2(c.x, c.y), 1.3, color);
+            // small arrowhead at end of arc
+            let end_a = std::f32::consts::TAU * 0.78 - 0.5;
+            let tip = pos2(c.x + end_a.cos() * r, c.y + end_a.sin() * r);
+            p.line_segment([tip, pos2(tip.x - 2.5, tip.y - 1.0)], stroke);
+            p.line_segment([tip, pos2(tip.x + 0.5, tip.y - 2.6)], stroke);
+        }
+        // 1: Beats (quarter note)
+        1 => {
+            let head = pos2(c.x - 1.2, c.y + 3.0);
+            p.circle_filled(head, 2.1, color);
+            p.line_segment([pos2(head.x + 1.6, head.y), pos2(head.x + 1.6, c.y - 5.0)], stroke);
+        }
+        // 2: Dotted (dotted quarter note)
+        2 => {
+            let head = pos2(c.x - 2.2, c.y + 3.0);
+            p.circle_filled(head, 2.0, color);
+            p.line_segment([pos2(head.x + 1.5, head.y), pos2(head.x + 1.5, c.y - 5.0)], stroke);
+            p.circle_filled(pos2(head.x + 4.4, head.y), 1.2, color);
+        }
+        // 3: Triplets (beamed notes with '3')
+        _ => {
+            p.text(
+                pos2(c.x, c.y - 3.6),
+                Align2::CENTER_CENTER,
+                "3",
+                fonts::semibold(7.5),
+                color,
+            );
+            let y_beam = c.y - 0.3;
+            p.line_segment([pos2(c.x - 4.0, y_beam), pos2(c.x + 4.5, y_beam)], stroke);
+            for dx in [-3.5_f32, 0.5, 4.0] {
+                p.line_segment([pos2(c.x + dx, y_beam), pos2(c.x + dx, c.y + 4.2)], Stroke::new(1.0_f32, color));
+                p.circle_filled(pos2(c.x + dx - 0.8, c.y + 4.2), 1.3, color);
+            }
+        }
+    }
+}
+
+fn paint_waveform_icon(p: &Painter, rect: Rect, wf: LfoWaveform, color: Color32) {
+    let r = rect.shrink2(vec2(5.0, 3.0));
+    let cy = r.center().y;
+    let amp = r.height() * 0.44;
+    let stroke = Stroke::new(1.3_f32, color);
+    let steps = 28;
+    match wf {
+        LfoWaveform::Sine => {
+            let pts: Vec<Pos2> = (0..=steps)
+                .map(|i| {
+                    let t = i as f32 / steps as f32;
+                    let v = (t * std::f32::consts::TAU * 1.5).sin();
+                    pos2(r.min.x + t * r.width(), cy - v * amp)
+                })
+                .collect();
+            p.add(egui::Shape::line(pts, stroke));
+        }
+        LfoWaveform::Square => {
+            let x0 = r.min.x;
+            let w = r.width();
+            let top = cy - amp;
+            let bot = cy + amp;
+            let pts = vec![
+                pos2(x0, bot),
+                pos2(x0, top),
+                pos2(x0 + w * 0.33, top),
+                pos2(x0 + w * 0.33, bot),
+                pos2(x0 + w * 0.66, bot),
+                pos2(x0 + w * 0.66, top),
+                pos2(x0 + w, top),
+                pos2(x0 + w, bot),
+            ];
+            p.add(egui::Shape::line(pts, stroke));
+        }
+        LfoWaveform::Triangle => {
+            let x0 = r.min.x;
+            let w = r.width();
+            let top = cy - amp;
+            let bot = cy + amp;
+            let pts = vec![
+                pos2(x0, cy),
+                pos2(x0 + w * 0.17, top),
+                pos2(x0 + w * 0.50, bot),
+                pos2(x0 + w * 0.83, top),
+                pos2(x0 + w, cy),
+            ];
+            p.add(egui::Shape::line(pts, stroke));
+        }
+        LfoWaveform::SawUp => {
+            let x0 = r.min.x;
+            let w = r.width();
+            let top = cy - amp;
+            let bot = cy + amp;
+            let pts = vec![
+                pos2(x0, bot),
+                pos2(x0 + w * 0.33, top),
+                pos2(x0 + w * 0.33, bot),
+                pos2(x0 + w * 0.66, top),
+                pos2(x0 + w * 0.66, bot),
+                pos2(x0 + w, top),
+            ];
+            p.add(egui::Shape::line(pts, stroke));
+        }
+        LfoWaveform::SawDown => {
+            let x0 = r.min.x;
+            let w = r.width();
+            let top = cy - amp;
+            let bot = cy + amp;
+            let pts = vec![
+                pos2(x0, top),
+                pos2(x0 + w * 0.33, bot),
+                pos2(x0 + w * 0.33, top),
+                pos2(x0 + w * 0.66, bot),
+                pos2(x0 + w * 0.66, top),
+                pos2(x0 + w, bot),
+            ];
+            p.add(egui::Shape::line(pts, stroke));
+        }
+        LfoWaveform::SampleAndHold => {
+            let x0 = r.min.x;
+            let w = r.width();
+            let levels = [0.6_f32, -0.5, 0.9, -0.8, 0.25, -0.2];
+            let seg = w / levels.len() as f32;
+            let mut pts = Vec::with_capacity(levels.len() * 2);
+            for (i, &lv) in levels.iter().enumerate() {
+                let xa = x0 + i as f32 * seg;
+                let xb = xa + seg;
+                let y = cy - lv * amp;
+                pts.push(pos2(xa, y));
+                pts.push(pos2(xb, y));
+            }
+            p.add(egui::Shape::line(pts, stroke));
+        }
+        LfoWaveform::SmoothRandom => {
+            let pts: Vec<Pos2> = (0..=steps)
+                .map(|i| {
+                    let t = i as f32 / steps as f32;
+                    let v = (t * std::f32::consts::TAU * 1.3).sin() * 0.65
+                        + (t * std::f32::consts::TAU * 2.7 + 1.2).cos() * 0.35;
+                    pos2(r.min.x + t * r.width(), cy - v * amp)
+                })
+                .collect();
+            p.add(egui::Shape::line(pts, stroke));
+        }
+    }
+}
+
+fn render_classic_lfo_inline(
+    ui: &mut Ui,
+    inner: Rect,
+    m: &mut ModulatorSlotState,
+    track_idx: usize,
+    slot_idx: usize,
+    dirty: &mut bool,
+) {
+    let p = ui.painter().clone();
+
+    // Header: "Classic LFO" in orange
+    let hdr_r = Rect::from_min_size(inner.min, vec2(inner.width(), 15.0));
+    p.text(
+        hdr_r.center(),
+        Align2::CENTER_CENTER,
+        "Classic LFO",
+        fonts::semibold(10.0),
+        MOD_ORANGE,
+    );
+
+    let top_y = hdr_r.max.y + 3.0;
+    let wave_col_w = 42.0_f32;
+    let col_gap = 5.0_f32;
+    let left_w = (inner.width() - wave_col_w - col_gap).max(96.0);
+    let left_x = inner.min.x;
+    let right_x = inner.max.x - wave_col_w;
+
+    // --- Left Column ---
+    // 1. 4 Rate Mode Buttons (Hertz, Beats, Dotted, Triplets)
+    let mode_row_r = Rect::from_min_size(pos2(left_x, top_y), vec2(left_w, 20.0));
+    let seg_gap = 2.0_f32;
+    let seg_w = (left_w - seg_gap * 3.0) / 4.0;
+    let active_mode_idx = match m.lfo_sync_mode {
+        LfoSyncMode::FreeHz => 0,
+        LfoSyncMode::TempoSync => match m.lfo_beat_modifier {
+            BeatModifier::Straight => 1,
+            BeatModifier::Dotted => 2,
+            BeatModifier::Triplet => 3,
+        },
+    };
+    let mode_tips = ["Hertz", "Beats", "Beats (dotted)", "Beats (triplets)"];
+    for idx in 0..4 {
+        let seg_r = Rect::from_min_size(
+            pos2(mode_row_r.min.x + idx as f32 * (seg_w + seg_gap), mode_row_r.min.y),
+            vec2(seg_w, 20.0),
+        );
+        let is_act = idx == active_mode_idx;
+        let resp = ui
+            .interact(
+                seg_r,
+                ui.id().with(("clfo_rate_mode", track_idx, slot_idx, m.id, idx)),
+                Sense::click(),
+            )
+            .on_hover_text(mode_tips[idx]);
+        if resp.hovered() {
+            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+        }
+        let bg = if is_act {
+            MOD_ORANGE
+        } else if resp.hovered() {
+            Color32::from_rgb(0x42, 0x46, 0x50)
+        } else {
+            Color32::from_rgb(0x34, 0x37, 0x40)
+        };
+        let fg = if is_act {
+            Color32::from_rgb(0x18, 0x1A, 0x1E)
+        } else {
+            KNOB_WHITE
+        };
+        ui.painter().rect_filled(seg_r, 2.5, bg);
+        ui.painter().rect_stroke(
+            seg_r,
+            2.5,
+            Stroke::new(0.8_f32, CELL_BORDER),
+            egui::StrokeKind::Inside,
+        );
+        paint_rate_mode_icon(ui.painter(), seg_r, idx, fg);
+        if resp.clicked() {
+            match idx {
+                0 => {
+                    m.lfo_sync_mode = LfoSyncMode::FreeHz;
+                }
+                1 => {
+                    m.lfo_sync_mode = LfoSyncMode::TempoSync;
+                    m.lfo_beat_modifier = BeatModifier::Straight;
+                }
+                2 => {
+                    m.lfo_sync_mode = LfoSyncMode::TempoSync;
+                    m.lfo_beat_modifier = BeatModifier::Dotted;
+                }
+                _ => {
+                    m.lfo_sync_mode = LfoSyncMode::TempoSync;
+                    m.lfo_beat_modifier = BeatModifier::Triplet;
+                }
+            }
+            *dirty = true;
+        }
+    }
+
+    // 2. Rate Value Control (Hz drag bar OR Beats/Dotted/Triplets dropdown)
+    let rate_r = Rect::from_min_size(pos2(left_x, mode_row_r.max.y + 3.0), vec2(left_w, 19.0));
+    match m.lfo_sync_mode {
+        LfoSyncMode::FreeHz => {
+            let hz_txt = format!("{:.2} Hz", m.lfo_rate_hz);
+            if compact_bar_drag(
+                ui,
+                ui.id().with(("clfo_hz", track_idx, slot_idx, m.id)),
+                rate_r,
+                &mut m.lfo_rate_hz,
+                0.02..=30.0,
+                1.0,
+                true,
+                hz_txt,
+                "LFO Rate (Hz) — Drag: adjust • Double-click: reset 1.00 Hz",
+            ) {
+                *dirty = true;
+            }
+        }
+        LfoSyncMode::TempoSync => {
+            let mut rate_ui = ui.new_child(egui::UiBuilder::new().max_rect(rate_r));
+            rate_ui.spacing_mut().button_padding = vec2(6.0, 2.0);
+            egui::ComboBox::from_id_salt(("clfo_beat_combo", track_idx, slot_idx, m.id))
+                .width(left_w)
+                .selected_text(
+                    RichText::new(m.lfo_sync_rate.label())
+                        .font(fonts::semibold(9.5))
+                        .color(KNOB_WHITE),
+                )
+                .show_ui(&mut rate_ui, |combo_ui| {
+                    for &sr in &SyncRate::BEAT_DROPDOWN {
+                        if combo_ui
+                            .selectable_label(m.lfo_sync_rate == sr, sr.label())
+                            .clicked()
+                        {
+                            m.lfo_sync_rate = sr;
+                            *dirty = true;
+                        }
+                    }
+                });
+        }
+    }
+
+    // 3. Amount row
+    let amt_y = rate_r.max.y + 5.0;
+    let label_w = 50.0_f32;
+    let bar_w = (left_w - label_w - 4.0).max(44.0);
+    ui.painter().text(
+        pos2(left_x, amt_y + 9.0),
+        Align2::LEFT_CENTER,
+        "Amount",
+        fonts::regular(9.5),
+        Color32::from_rgb(0xC4, 0xC8, 0xD0),
+    );
+    let amt_r = Rect::from_min_size(pos2(left_x + left_w - bar_w, amt_y), vec2(bar_w, 18.0));
+    let amt_txt = format!("{:.0} %", m.lfo_depth * 100.0);
+    if compact_bar_drag(
+        ui,
+        ui.id().with(("clfo_amt", track_idx, slot_idx, m.id)),
+        amt_r,
+        &mut m.lfo_depth,
+        0.0..=1.0,
+        1.0,
+        false,
+        amt_txt,
+        "Modulation Amount (%) — Drag: adjust • Double-click: reset 100%",
+    ) {
+        *dirty = true;
+    }
+
+    // 4. Phase row
+    let ph_y = amt_y + 21.0;
+    ui.painter().text(
+        pos2(left_x, ph_y + 9.0),
+        Align2::LEFT_CENTER,
+        "Phase",
+        fonts::regular(9.5),
+        Color32::from_rgb(0xC4, 0xC8, 0xD0),
+    );
+    let ph_r = Rect::from_min_size(pos2(left_x + left_w - bar_w, ph_y), vec2(bar_w, 18.0));
+    let mut phase_pct = (m.lfo_phase_deg / 360.0 * 100.0).clamp(0.0, 100.0);
+    let phase_txt = format!("{:.2} %", phase_pct);
+    if compact_bar_drag(
+        ui,
+        ui.id().with(("clfo_phase", track_idx, slot_idx, m.id)),
+        ph_r,
+        &mut phase_pct,
+        0.0..=100.0,
+        0.0,
+        false,
+        phase_txt,
+        "Phase Offset (%) — Drag: adjust • Double-click: reset 0.00%",
+    ) {
+        m.lfo_phase_deg = (phase_pct / 100.0 * 360.0).clamp(0.0, 360.0);
+        *dirty = true;
+    }
+
+    // 5. Bipolar row
+    let bip_y = ph_y + 21.0;
+    ui.painter().text(
+        pos2(left_x, bip_y + 9.0),
+        Align2::LEFT_CENTER,
+        "Bipolar",
+        fonts::regular(9.5),
+        Color32::from_rgb(0xC4, 0xC8, 0xD0),
+    );
+    let bip_r = Rect::from_min_size(pos2(left_x + left_w - 22.0, bip_y), vec2(22.0, 17.0));
+    let bip_resp = ui
+        .interact(
+            bip_r,
+            ui.id().with(("clfo_bip", track_idx, slot_idx, m.id)),
+            Sense::click(),
+        )
+        .on_hover_text(if m.lfo_bipolar {
+            "Bipolar (±100%) — Click for Unipolar"
+        } else {
+            "Unipolar (0..100%) — Click for Bipolar"
+        });
+    if bip_resp.hovered() {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    ui.painter().rect_filled(
+        bip_r,
+        2.5,
+        if m.lfo_bipolar {
+            MOD_ORANGE
+        } else {
+            Color32::from_rgb(0x34, 0x37, 0x40)
+        },
+    );
+    ui.painter().rect_stroke(
+        bip_r,
+        2.5,
+        Stroke::new(0.8_f32, CELL_BORDER),
+        egui::StrokeKind::Inside,
+    );
+    ui.painter().text(
+        bip_r.center(),
+        Align2::CENTER_CENTER,
+        "±",
+        fonts::semibold(11.0),
+        if m.lfo_bipolar {
+            Color32::from_rgb(0x18, 0x1A, 0x1E)
+        } else {
+            theme::TEXT_MUTED
+        },
+    );
+    if bip_resp.clicked() {
+        m.lfo_bipolar = !m.lfo_bipolar;
+        *dirty = true;
+    }
+
+    // 6. Note Retrigger button
+    let ret_y = bip_y + 22.0;
+    let ret_r = Rect::from_min_size(pos2(left_x, ret_y), vec2(left_w, 18.0));
+    let ret_resp = ui
+        .interact(
+            ret_r,
+            ui.id().with(("clfo_retrig", track_idx, slot_idx, m.id)),
+            Sense::click(),
+        )
+        .on_hover_text("Reset LFO phase on incoming MIDI note");
+    if ret_resp.hovered() {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    ui.painter().rect_filled(
+        ret_r,
+        2.5,
+        if m.lfo_retrigger {
+            MOD_ORANGE
+        } else if ret_resp.hovered() {
+            Color32::from_rgb(0x42, 0x46, 0x50)
+        } else {
+            Color32::from_rgb(0x36, 0x39, 0x42)
+        },
+    );
+    ui.painter().rect_stroke(
+        ret_r,
+        2.5,
+        Stroke::new(0.8_f32, CELL_BORDER),
+        egui::StrokeKind::Inside,
+    );
+    ui.painter().text(
+        ret_r.center(),
+        Align2::CENTER_CENTER,
+        "Note Retrigger",
+        fonts::semibold(9.0),
+        if m.lfo_retrigger {
+            Color32::from_rgb(0x18, 0x1A, 0x1E)
+        } else {
+            KNOB_WHITE
+        },
+    );
+    if ret_resp.clicked() {
+        m.lfo_retrigger = !m.lfo_retrigger;
+        *dirty = true;
+    }
+
+    // 7. Per-Voice button
+    let pv_y = ret_y + 21.0;
+    let pv_r = Rect::from_min_size(pos2(left_x, pv_y), vec2(left_w, 18.0));
+    let pv_resp = ui
+        .interact(
+            pv_r,
+            ui.id().with(("clfo_per_voice", track_idx, slot_idx, m.id)),
+            Sense::click(),
+        )
+        .on_hover_text("Independent LFO phase per polyphonic voice");
+    if pv_resp.hovered() {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    ui.painter().rect_filled(
+        pv_r,
+        2.5,
+        if m.lfo_per_voice {
+            MOD_ORANGE
+        } else if pv_resp.hovered() {
+            Color32::from_rgb(0x42, 0x46, 0x50)
+        } else {
+            Color32::from_rgb(0x36, 0x39, 0x42)
+        },
+    );
+    ui.painter().rect_stroke(
+        pv_r,
+        2.5,
+        Stroke::new(0.8_f32, CELL_BORDER),
+        egui::StrokeKind::Inside,
+    );
+    ui.painter().text(
+        pv_r.center(),
+        Align2::CENTER_CENTER,
+        "Per-Voice",
+        fonts::semibold(9.0),
+        if m.lfo_per_voice {
+            Color32::from_rgb(0x18, 0x1A, 0x1E)
+        } else {
+            Color32::from_rgb(0x9C, 0xA2, 0xAE)
+        },
+    );
+    if pv_resp.clicked() {
+        m.lfo_per_voice = !m.lfo_per_voice;
+        *dirty = true;
+    }
+
+    // --- Right Column: 7 Waveform Selector Buttons ---
+    let wf_h = 16.0_f32;
+    let wf_gap = 2.0_f32;
+    for (i, &wf) in LfoWaveform::CLASSIC_LFO_ORDER.iter().enumerate() {
+        let wf_r = Rect::from_min_size(
+            pos2(right_x, top_y + i as f32 * (wf_h + wf_gap)),
+            vec2(wave_col_w, wf_h),
+        );
+        let is_sel = m.lfo_waveform == wf;
+        let resp = ui
+            .interact(
+                wf_r,
+                ui.id().with(("clfo_wf", track_idx, slot_idx, m.id, i)),
+                Sense::click(),
+            )
+            .on_hover_text(format!("Waveform: {}", wf.label()));
+        if resp.hovered() {
+            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+        }
+        let bg = if is_sel {
+            MOD_ORANGE
+        } else if resp.hovered() {
+            Color32::from_rgb(0x42, 0x46, 0x50)
+        } else {
+            Color32::from_rgb(0x34, 0x37, 0x40)
+        };
+        let fg = if is_sel {
+            Color32::from_rgb(0x18, 0x1A, 0x1E)
+        } else {
+            Color32::from_rgb(0xC8, 0xCC, 0xD4)
+        };
+        ui.painter().rect_filled(wf_r, 2.5, bg);
+        ui.painter().rect_stroke(
+            wf_r,
+            2.5,
+            Stroke::new(0.8_f32, CELL_BORDER),
+            egui::StrokeKind::Inside,
+        );
+        paint_waveform_icon(ui.painter(), wf_r, wf, fg);
+        if resp.clicked() {
+            m.lfo_waveform = wf;
+            *dirty = true;
+        }
+    }
+
+    // Bottom-right mini live phase/output preview
+    let prev_top = top_y + LfoWaveform::CLASSIC_LFO_ORDER.len() as f32 * (wf_h + wf_gap) + 2.0;
+    let prev_h = (pv_r.max.y - prev_top).max(16.0);
+    let prev_r = Rect::from_min_size(pos2(right_x, prev_top), vec2(wave_col_w, prev_h));
+    ui.painter().rect_filled(prev_r, 2.5, CELL_WELL_BG);
+    ui.painter().rect_stroke(
+        prev_r,
+        2.5,
+        Stroke::new(0.8_f32, CELL_BORDER),
+        egui::StrokeKind::Inside,
+    );
+    let cy = prev_r.center().y;
+    let amp = prev_r.height() * 0.36;
+    let steps = 20;
+    let pts: Vec<Pos2> = (0..=steps)
+        .map(|i| {
+            let t = i as f32 / steps as f32;
+            let v = evaluate_waveform(m.lfo_waveform, t, if t < 0.5 { 0.6 } else { -0.5 });
+            pos2(
+                prev_r.min.x + 2.0 + t * (prev_r.width() - 4.0),
+                cy - v * amp,
+            )
+        })
+        .collect();
+    ui.painter()
+        .add(egui::Shape::line(pts, Stroke::new(1.1_f32, MOD_ORANGE)));
+    let dot_x = prev_r.min.x + 2.0 + m.lfo_last_phase * (prev_r.width() - 4.0);
+    let dot_y = cy - m.last_outputs[0].clamp(-1.0, 1.0) * amp;
+    ui.painter().circle_filled(pos2(dot_x, dot_y), 1.8, Color32::WHITE);
 }

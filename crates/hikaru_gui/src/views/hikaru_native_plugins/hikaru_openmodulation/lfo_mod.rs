@@ -783,6 +783,7 @@ fn waveform_to_str(wf: LfoWaveform) -> &'static str {
         LfoWaveform::SawDown => "SawDown",
         LfoWaveform::Square => "Square",
         LfoWaveform::SampleAndHold => "SampleAndHold",
+        LfoWaveform::SmoothRandom => "SmoothRandom",
     }
 }
 
@@ -792,7 +793,8 @@ fn parse_waveform(s: &str) -> LfoWaveform {
         "Saw Up" | "SawUp" => LfoWaveform::SawUp,
         "Saw Dn" | "SawDown" => LfoWaveform::SawDown,
         "Square" => LfoWaveform::Square,
-        "S&H" | "SampleAndHold" => LfoWaveform::SampleAndHold,
+        "S&H" | "Random" | "SampleAndHold" => LfoWaveform::SampleAndHold,
+        "Smooth Random" | "SmoothRandom" => LfoWaveform::SmoothRandom,
         _ => LfoWaveform::Sine,
     }
 }

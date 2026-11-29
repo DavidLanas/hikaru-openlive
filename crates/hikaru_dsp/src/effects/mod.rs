@@ -91,7 +91,7 @@ pub use flanger_plus::{
     FLP_PARAM_PHASE_INVERT, FLP_PARAM_SPEED, FLP_PARAM_STEREO, FLP_PARAM_SYNC_DIV,
     FLP_PARAM_TEMPO_SYNC,
 };
-pub use lfo::{evaluate_waveform, LfoOscillator, LfoSyncMode, LfoWaveform, SyncRate};
+pub use lfo::{evaluate_waveform, BeatModifier, LfoOscillator, LfoSyncMode, LfoWaveform, SyncRate};
 pub use open_harmonic::OpenHarmonicProcessor;
 pub use openspectral_phaser::*;
 pub use ring_mod::{RingModEffect, RingModParams, RingModWave};

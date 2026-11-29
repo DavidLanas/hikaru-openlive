@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 use hikaru_dsp::effects::lfo::{
-    evaluate_waveform, pseudo_random_step, LfoSyncMode, LfoWaveform, SyncRate,
+    evaluate_waveform, pseudo_random_step, BeatModifier, LfoSyncMode, LfoWaveform, SyncRate,
 };
 use hikaru_project_file::{DeviceModulatorBayParams, ModulatorRouteParams, ModulatorSlotParams};
 
@@ -18,6 +18,8 @@ use super::lfo_mod::{clock_time_secs, LfoTransportState, ModulationTarget};
 pub const BAY_COL_WIDTH: f32 = 62.0;
 /// Separación entre columnas y entre el bay y el cuerpo del dispositivo (px).
 pub const BAY_GAP: f32 = 4.0;
+/// Ancho del panel inline de inspector cuando un modulador está seleccionado (px).
+pub const BAY_INSPECTOR_WIDTH: f32 = 186.0;
 /// Cantidad de slots apilados verticalmente por columna (igual que Bitwig Studio 5.1.7).
 pub const BAY_SLOTS_PER_COL: usize = 3;
 
@@ -595,6 +597,7 @@ pub struct ModulatorSlotState {
     // Classic LFO
     pub lfo_waveform: LfoWaveform,
     pub lfo_sync_mode: LfoSyncMode,
+    pub lfo_beat_modifier: BeatModifier,
     pub lfo_rate_hz: f32,
     pub lfo_sync_rate: SyncRate,
     pub lfo_phase_deg: f32,
@@ -605,6 +608,7 @@ pub struct ModulatorSlotState {
     pub lfo_last_phase: f32,
     lfo_last_sh_cycle: u64,
     lfo_last_sh_val: f32,
+    lfo_prev_sh_val: f32,
 
     // Macro
     pub macro_value: f32,
@@ -801,6 +805,7 @@ impl ModulatorSlotState {
             } else {
                 LfoSyncMode::FreeHz
             },
+            lfo_beat_modifier: BeatModifier::Straight,
             lfo_rate_hz: 1.0,
             lfo_sync_rate: if matches!(kind, ModulatorKind::Steps | ModulatorKind::ParSeq8) {
                 SyncRate::Eighth
@@ -815,6 +820,7 @@ impl ModulatorSlotState {
             lfo_last_phase: 0.0,
             lfo_last_sh_cycle: 0,
             lfo_last_sh_val: 0.0,
+            lfo_prev_sh_val: 0.0,
             macro_value: 0.5,
             macro_bipolar: false,
             macro4_values: [0.5; 4],
@@ -1093,7 +1099,9 @@ impl ModulatorSlotState {
     pub fn effective_lfo_hz(&self, bpm: f32) -> f32 {
         match self.lfo_sync_mode {
             LfoSyncMode::FreeHz => self.lfo_rate_hz.clamp(0.02, 30.0),
-            LfoSyncMode::TempoSync => self.lfo_sync_rate.hz_at_bpm(bpm),
+            LfoSyncMode::TempoSync => self
+                .lfo_sync_rate
+                .hz_at_bpm_with_modifier(bpm, self.lfo_beat_modifier),
         }
     }
 
@@ -1125,10 +1133,15 @@ impl ModulatorSlotState {
                 let elapsed_secs =
                     elapsed_samples as f64 / transport.sample_rate.max(1.0) as f64;
                 let beats = elapsed_secs * (transport.bpm.max(20.0) as f64 / 60.0);
-                let bpc = self.lfo_sync_rate.beats_per_cycle().max(1.0e-4) as f64;
+                let bpc = (self.lfo_sync_rate.beats_per_cycle()
+                    * self.lfo_beat_modifier.multiplier())
+                .max(1.0e-4) as f64;
                 beats / bpc + phase_offset as f64
             } else {
-                let hz = self.lfo_sync_rate.hz_at_bpm(transport.bpm) as f64;
+                let hz = self
+                    .lfo_sync_rate
+                    .hz_at_bpm_with_modifier(transport.bpm, self.lfo_beat_modifier)
+                    as f64;
                 time_secs as f64 * hz + phase_offset as f64
             }
         } else {
@@ -1212,11 +1225,18 @@ impl ModulatorSlotState {
                     self.compute_clock_cycles_with_mod(transport, time_secs, false, d0, d2);
                 if cycle_idx != self.lfo_last_sh_cycle {
                     self.lfo_last_sh_cycle = cycle_idx;
+                    self.lfo_prev_sh_val =
+                        pseudo_random_step(cycle_idx.saturating_sub(1).wrapping_add(self.id as u64 * 97));
                     self.lfo_last_sh_val =
                         pseudo_random_step(cycle_idx.wrapping_add(self.id as u64 * 97));
                 }
                 self.lfo_last_phase = phase;
-                let raw = evaluate_waveform(self.lfo_waveform, phase, self.lfo_last_sh_val);
+                let raw = if self.lfo_waveform == LfoWaveform::SmoothRandom {
+                    let mu = 0.5 - 0.5 * (phase * std::f32::consts::PI).cos();
+                    self.lfo_prev_sh_val + (self.lfo_last_sh_val - self.lfo_prev_sh_val) * mu
+                } else {
+                    evaluate_waveform(self.lfo_waveform, phase, self.lfo_last_sh_val)
+                };
                 let shaped = if self.lfo_bipolar {
                     raw
                 } else {
@@ -1229,13 +1249,20 @@ impl ModulatorSlotState {
                     self.compute_clock_cycles_with_mod(transport, time_secs, true, d0, d2);
                 if cycle_idx != self.lfo_last_sh_cycle {
                     self.lfo_last_sh_cycle = cycle_idx;
+                    self.lfo_prev_sh_val =
+                        pseudo_random_step(cycle_idx.saturating_sub(1).wrapping_add(self.id as u64 * 131));
                     self.lfo_last_sh_val =
                         pseudo_random_step(cycle_idx.wrapping_add(self.id as u64 * 131));
                 }
                 self.lfo_last_phase = raw_phase;
                 let eff_skew = (self.beat_lfo_skew + d3 * 0.90).clamp(0.05, 0.95);
                 let warped = Self::warp_beat_phase(raw_phase, eff_skew);
-                let raw = evaluate_waveform(self.lfo_waveform, warped, self.lfo_last_sh_val);
+                let raw = if self.lfo_waveform == LfoWaveform::SmoothRandom {
+                    let mu = 0.5 - 0.5 * (warped * std::f32::consts::PI).cos();
+                    self.lfo_prev_sh_val + (self.lfo_last_sh_val - self.lfo_prev_sh_val) * mu
+                } else {
+                    evaluate_waveform(self.lfo_waveform, warped, self.lfo_last_sh_val)
+                };
                 let shaped = if self.lfo_bipolar {
                     raw
                 } else {
@@ -1694,7 +1721,13 @@ impl ModulatorSlotState {
                     .position(|&r| r == self.lfo_sync_rate)
                     .unwrap_or(4) as f32;
                 (
-                    vec![self.lfo_rate_hz, self.lfo_depth, self.lfo_phase_deg, sync_idx],
+                    vec![
+                        self.lfo_rate_hz,
+                        self.lfo_depth,
+                        self.lfo_phase_deg,
+                        sync_idx,
+                        self.lfo_beat_modifier.to_u8() as f32,
+                    ],
                     vec![
                         self.lfo_sync_mode == LfoSyncMode::TempoSync,
                         self.lfo_bipolar,
@@ -2025,6 +2058,9 @@ impl ModulatorSlotState {
                         .get(sr_idx.round().max(0.0) as usize)
                         .copied()
                         .unwrap_or(SyncRate::Quarter);
+                }
+                if let Some(&bm_idx) = p.params.get(4) {
+                    st.lfo_beat_modifier = BeatModifier::from_u8(bm_idx.round().max(0.0) as u8);
                 }
                 if let Some(&tempo_sync) = p.bool_flags.first() {
                     st.lfo_sync_mode = if tempo_sync {
@@ -2722,10 +2758,22 @@ impl DeviceModulatorBay {
         total_cells.div_ceil(BAY_SLOTS_PER_COL).max(1)
     }
 
-    /// Ancho total en píxeles que ocupa el bay (incluyendo el gap derecho hacia el dispositivo).
+    /// Indica si hay un modulador seleccionado cuyo inspector inline debe mostrarse junto al bay.
+    pub fn has_selected_inspector(&self) -> bool {
+        self.selected_slot_id
+            .map(|id| self.slots.iter().any(|s| s.id == id))
+            .unwrap_or(false)
+    }
+
+    /// Ancho total en píxeles que ocupa el bay (incluyendo el inspector inline si está abierto y el gap derecho).
     pub fn width_px(&self) -> f32 {
         let cols = self.column_count() as f32;
-        cols * BAY_COL_WIDTH + cols * BAY_GAP
+        let base = cols * BAY_COL_WIDTH + cols * BAY_GAP;
+        if self.has_selected_inspector() {
+            base + BAY_INSPECTOR_WIDTH + BAY_GAP
+        } else {
+            base
+        }
     }
 
     pub fn to_project_params(&self, open: bool) -> DeviceModulatorBayParams {

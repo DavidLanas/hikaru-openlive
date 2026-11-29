@@ -12,16 +12,29 @@ pub enum LfoWaveform {
     SawDown,
     Square,
     SampleAndHold,
+    SmoothRandom,
 }
 
 impl LfoWaveform {
-    pub const ALL: [LfoWaveform; 6] = [
+    pub const ALL: [LfoWaveform; 7] = [
         LfoWaveform::Sine,
         LfoWaveform::Triangle,
         LfoWaveform::SawUp,
         LfoWaveform::SawDown,
         LfoWaveform::Square,
         LfoWaveform::SampleAndHold,
+        LfoWaveform::SmoothRandom,
+    ];
+
+    /// Order used in Classic LFO vertical waveform selector (matching Bitwig Classic LFO).
+    pub const CLASSIC_LFO_ORDER: [LfoWaveform; 7] = [
+        LfoWaveform::Sine,
+        LfoWaveform::Square,
+        LfoWaveform::Triangle,
+        LfoWaveform::SawUp,
+        LfoWaveform::SawDown,
+        LfoWaveform::SampleAndHold,
+        LfoWaveform::SmoothRandom,
     ];
 
     pub fn label(&self) -> &'static str {
@@ -31,7 +44,8 @@ impl LfoWaveform {
             LfoWaveform::SawUp => "Saw Up",
             LfoWaveform::SawDown => "Saw Dn",
             LfoWaveform::Square => "Square",
-            LfoWaveform::SampleAndHold => "S&H",
+            LfoWaveform::SampleAndHold => "Random",
+            LfoWaveform::SmoothRandom => "Smooth Random",
         }
     }
 
@@ -43,6 +57,7 @@ impl LfoWaveform {
             LfoWaveform::SawDown => "|\\",
             LfoWaveform::Square => "[]",
             LfoWaveform::SampleAndHold => "Rnd",
+            LfoWaveform::SmoothRandom => "~Rnd",
         }
     }
 }
@@ -52,6 +67,48 @@ pub enum LfoSyncMode {
     #[default]
     FreeHz,
     TempoSync,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BeatModifier {
+    #[default]
+    Straight,
+    Dotted,
+    Triplet,
+}
+
+impl BeatModifier {
+    pub fn multiplier(&self) -> f32 {
+        match self {
+            BeatModifier::Straight => 1.0,
+            BeatModifier::Dotted => 1.5,
+            BeatModifier::Triplet => 2.0 / 3.0,
+        }
+    }
+
+    pub fn label(&self) -> &'static str {
+        match self {
+            BeatModifier::Straight => "Beats",
+            BeatModifier::Dotted => "Beats (dotted)",
+            BeatModifier::Triplet => "Beats (triplets)",
+        }
+    }
+
+    pub fn to_u8(self) -> u8 {
+        match self {
+            BeatModifier::Straight => 0,
+            BeatModifier::Dotted => 1,
+            BeatModifier::Triplet => 2,
+        }
+    }
+
+    pub fn from_u8(v: u8) -> Self {
+        match v {
+            1 => BeatModifier::Dotted,
+            2 => BeatModifier::Triplet,
+            _ => BeatModifier::Straight,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -67,10 +124,14 @@ pub enum SyncRate {
     ThirtySecond,
     EighthTriplet,
     SixteenthTriplet,
+    Whole32,
+    Whole16,
+    Whole8,
+    SixtyFourth,
 }
 
 impl SyncRate {
-    pub const ALL: [SyncRate; 10] = [
+    pub const ALL: [SyncRate; 14] = [
         SyncRate::Whole4,
         SyncRate::Whole2,
         SyncRate::Whole1,
@@ -81,10 +142,33 @@ impl SyncRate {
         SyncRate::ThirtySecond,
         SyncRate::EighthTriplet,
         SyncRate::SixteenthTriplet,
+        SyncRate::Whole32,
+        SyncRate::Whole16,
+        SyncRate::Whole8,
+        SyncRate::SixtyFourth,
+    ];
+
+    /// Musical beat divisions shown in the Classic LFO Beats / Dotted / Triplets dropdown.
+    pub const BEAT_DROPDOWN: [SyncRate; 12] = [
+        SyncRate::Whole32,
+        SyncRate::Whole16,
+        SyncRate::Whole8,
+        SyncRate::Whole4,
+        SyncRate::Whole2,
+        SyncRate::Whole1,
+        SyncRate::Half,
+        SyncRate::Quarter,
+        SyncRate::Eighth,
+        SyncRate::Sixteenth,
+        SyncRate::ThirtySecond,
+        SyncRate::SixtyFourth,
     ];
 
     pub fn label(&self) -> &'static str {
         match self {
+            SyncRate::Whole32 => "32/1",
+            SyncRate::Whole16 => "16/1",
+            SyncRate::Whole8 => "8/1",
             SyncRate::Whole4 => "4/1",
             SyncRate::Whole2 => "2/1",
             SyncRate::Whole1 => "1/1",
@@ -93,6 +177,7 @@ impl SyncRate {
             SyncRate::Eighth => "1/8",
             SyncRate::Sixteenth => "1/16",
             SyncRate::ThirtySecond => "1/32",
+            SyncRate::SixtyFourth => "1/64",
             SyncRate::EighthTriplet => "1/8T",
             SyncRate::SixteenthTriplet => "1/16T",
         }
@@ -100,6 +185,9 @@ impl SyncRate {
 
     pub fn beats_per_cycle(&self) -> f32 {
         match self {
+            SyncRate::Whole32 => 128.0,
+            SyncRate::Whole16 => 64.0,
+            SyncRate::Whole8 => 32.0,
             SyncRate::Whole4 => 16.0,
             SyncRate::Whole2 => 8.0,
             SyncRate::Whole1 => 4.0,
@@ -108,14 +196,19 @@ impl SyncRate {
             SyncRate::Eighth => 0.5,
             SyncRate::Sixteenth => 0.25,
             SyncRate::ThirtySecond => 0.125,
+            SyncRate::SixtyFourth => 0.0625,
             SyncRate::EighthTriplet => 1.0 / 3.0,
             SyncRate::SixteenthTriplet => 1.0 / 6.0,
         }
     }
 
     pub fn hz_at_bpm(&self, bpm: f32) -> f32 {
+        self.hz_at_bpm_with_modifier(bpm, BeatModifier::Straight)
+    }
+
+    pub fn hz_at_bpm_with_modifier(&self, bpm: f32, modifier: BeatModifier) -> f32 {
         let beats_per_sec = (bpm / 60.0).max(0.1);
-        beats_per_sec / self.beats_per_cycle()
+        beats_per_sec / (self.beats_per_cycle() * modifier.multiplier())
     }
 }
 
@@ -143,6 +236,12 @@ pub fn evaluate_waveform(waveform: LfoWaveform, phase: f32, sh_value: f32) -> f3
             }
         }
         LfoWaveform::SampleAndHold => sh_value.clamp(-1.0, 1.0),
+        LfoWaveform::SmoothRandom => {
+            // Smooth cosine-shaped random curve when evaluated statelessly;
+            // stateful modulators interpolate between previous and current cycle S&H values.
+            let c = (p * TAU).sin() * 0.65 + (p * TAU * 2.0 + 1.1).cos() * 0.35;
+            (c * 0.7 + sh_value * 0.3).clamp(-1.0, 1.0)
+        }
     }
 }
 
@@ -280,5 +379,12 @@ mod tests {
 
         let half = SyncRate::Half; // 2 beats => 1.0 Hz at 120 BPM
         assert!((half.hz_at_bpm(120.0) - 1.0).abs() < 1e-4);
+
+        // Dotted (1.5x duration => 2/3 frequency) & Triplet (2/3 duration => 1.5x frequency)
+        let dotted_q = rate.hz_at_bpm_with_modifier(120.0, BeatModifier::Dotted);
+        assert!((dotted_q - (2.0 / 1.5)).abs() < 1e-4);
+
+        let triplet_q = rate.hz_at_bpm_with_modifier(120.0, BeatModifier::Triplet);
+        assert!((triplet_q - 3.0).abs() < 1e-4);
     }
 }
