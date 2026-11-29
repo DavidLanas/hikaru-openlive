@@ -1103,7 +1103,19 @@ impl ModulatorSlotState {
         time_secs: f32,
         force_sync: bool,
     ) -> (u64, f32) {
-        let phase_offset = (self.lfo_phase_deg / 360.0).rem_euclid(1.0);
+        self.compute_clock_cycles_with_mod(transport, time_secs, force_sync, 0.0, 0.0)
+    }
+
+    pub fn compute_clock_cycles_with_mod(
+        &self,
+        transport: &LfoTransportState,
+        time_secs: f32,
+        force_sync: bool,
+        rate_delta: f32,
+        phase_delta: f32,
+    ) -> (u64, f32) {
+        let eff_phase_deg = self.lfo_phase_deg + phase_delta * 360.0;
+        let phase_offset = (eff_phase_deg / 360.0).rem_euclid(1.0);
         let use_sync = force_sync || self.lfo_sync_mode == LfoSyncMode::TempoSync;
         let total_cycles = if use_sync {
             if transport.is_playing {
@@ -1120,8 +1132,16 @@ impl ModulatorSlotState {
                 time_secs as f64 * hz + phase_offset as f64
             }
         } else {
-            let hz = self.lfo_rate_hz.clamp(0.02, 30.0) as f64;
-            time_secs as f64 * hz + phase_offset as f64
+            let eff_hz = if rate_delta.abs() > 1e-6 {
+                let lo = 0.05_f32;
+                let hi = 25.0_f32;
+                let base_norm = (self.lfo_rate_hz.clamp(lo, hi) / lo).ln() / (hi / lo).ln();
+                let mod_norm = (base_norm + rate_delta).clamp(0.0, 1.0);
+                lo * (hi / lo).powf(mod_norm)
+            } else {
+                self.lfo_rate_hz.clamp(0.02, 30.0)
+            };
+            time_secs as f64 * (eff_hz as f64) + phase_offset as f64
         };
         let cycle_idx = total_cycles.floor().max(0.0) as u64;
         let phase = (total_cycles.fract() as f32).rem_euclid(1.0);
@@ -1165,14 +1185,31 @@ impl ModulatorSlotState {
 
     /// Evalúa las salidas en vivo del modulador (rango normalizado -1.0..+1.0 o 0.0..1.0).
     pub fn evaluate(&mut self, transport: &LfoTransportState, time_secs: f32) -> [f32; 16] {
+        self.evaluate_with_mod(transport, time_secs, &[0.0; 4])
+    }
+
+    /// Evalúa las salidas en vivo aplicando deltas de modulación normalizados `param_deltas[0..4]`
+    /// sobre los parámetros internos del propio modulador sin alterar sus valores base.
+    pub fn evaluate_with_mod(
+        &mut self,
+        transport: &LfoTransportState,
+        time_secs: f32,
+        param_deltas: &[f32; 4],
+    ) -> [f32; 16] {
         if !self.enabled {
             self.last_outputs = [0.0; 16];
             return self.last_outputs;
         }
+        let d0 = param_deltas[0];
+        let d1 = param_deltas[1];
+        let d2 = param_deltas[2];
+        let d3 = param_deltas[3];
+        let eff_depth = (self.lfo_depth + d1).clamp(0.0, 1.0);
         let mut outs = [0.0_f32; 16];
         match self.kind {
             ModulatorKind::ClassicLfo => {
-                let (cycle_idx, phase) = self.compute_clock_cycles(transport, time_secs, false);
+                let (cycle_idx, phase) =
+                    self.compute_clock_cycles_with_mod(transport, time_secs, false, d0, d2);
                 if cycle_idx != self.lfo_last_sh_cycle {
                     self.lfo_last_sh_cycle = cycle_idx;
                     self.lfo_last_sh_val =
@@ -1185,33 +1222,37 @@ impl ModulatorSlotState {
                 } else {
                     (raw + 1.0) * 0.5
                 };
-                outs[0] = (shaped * self.lfo_depth.clamp(0.0, 1.0)).clamp(-1.0, 1.0);
+                outs[0] = (shaped * eff_depth).clamp(-1.0, 1.0);
             }
             ModulatorKind::BeatLfo => {
-                let (cycle_idx, raw_phase) = self.compute_clock_cycles(transport, time_secs, true);
+                let (cycle_idx, raw_phase) =
+                    self.compute_clock_cycles_with_mod(transport, time_secs, true, d0, d2);
                 if cycle_idx != self.lfo_last_sh_cycle {
                     self.lfo_last_sh_cycle = cycle_idx;
                     self.lfo_last_sh_val =
                         pseudo_random_step(cycle_idx.wrapping_add(self.id as u64 * 131));
                 }
                 self.lfo_last_phase = raw_phase;
-                let warped = Self::warp_beat_phase(raw_phase, self.beat_lfo_skew);
+                let eff_skew = (self.beat_lfo_skew + d3 * 0.90).clamp(0.05, 0.95);
+                let warped = Self::warp_beat_phase(raw_phase, eff_skew);
                 let raw = evaluate_waveform(self.lfo_waveform, warped, self.lfo_last_sh_val);
                 let shaped = if self.lfo_bipolar {
                     raw
                 } else {
                     (raw + 1.0) * 0.5
                 };
-                outs[0] = (shaped * self.lfo_depth.clamp(0.0, 1.0)).clamp(-1.0, 1.0);
+                outs[0] = (shaped * eff_depth).clamp(-1.0, 1.0);
             }
             ModulatorKind::Random => {
-                let (cycle_idx, phase) = self.compute_clock_cycles(transport, time_secs, false);
+                let (cycle_idx, phase) =
+                    self.compute_clock_cycles_with_mod(transport, time_secs, false, d0, d2);
                 self.lfo_last_phase = phase;
                 let seed = self.id as u64 * 173;
                 let cur = pseudo_random_step(cycle_idx.wrapping_add(seed));
                 let prev = pseudo_random_step(cycle_idx.saturating_sub(1).wrapping_add(seed));
-                let raw = if self.rand_smooth > 0.01 {
-                    let t = (phase / self.rand_smooth.clamp(0.01, 1.0)).clamp(0.0, 1.0);
+                let eff_smooth = (self.rand_smooth + d3).clamp(0.0, 1.0);
+                let raw = if eff_smooth > 0.01 {
+                    let t = (phase / eff_smooth.clamp(0.01, 1.0)).clamp(0.0, 1.0);
                     let mu = 0.5 - 0.5 * (t * std::f32::consts::PI).cos();
                     prev + (cur - prev) * mu
                 } else {
@@ -1222,10 +1263,11 @@ impl ModulatorSlotState {
                 } else {
                     (raw + 1.0) * 0.5
                 };
-                outs[0] = (shaped * self.lfo_depth.clamp(0.0, 1.0)).clamp(-1.0, 1.0);
+                outs[0] = (shaped * eff_depth).clamp(-1.0, 1.0);
             }
             ModulatorKind::SampleAndHold => {
-                let (cycle_idx, phase) = self.compute_clock_cycles(transport, time_secs, false);
+                let (cycle_idx, phase) =
+                    self.compute_clock_cycles_with_mod(transport, time_secs, false, d0, d2);
                 self.lfo_last_phase = phase;
                 let sample_at = |c: u64| -> f32 {
                     match self.sh_source {
@@ -1243,8 +1285,9 @@ impl ModulatorSlotState {
                 };
                 let cur = sample_at(cycle_idx);
                 let prev = sample_at(cycle_idx.saturating_sub(1));
-                let raw = if self.sh_slew > 0.01 {
-                    let t = (phase / self.sh_slew.clamp(0.01, 1.0)).clamp(0.0, 1.0);
+                let eff_slew = (self.sh_slew + d3).clamp(0.0, 1.0);
+                let raw = if eff_slew > 0.01 {
+                    let t = (phase / eff_slew.clamp(0.01, 1.0)).clamp(0.0, 1.0);
                     prev + (cur - prev) * t
                 } else {
                     cur
@@ -1254,15 +1297,15 @@ impl ModulatorSlotState {
                 } else {
                     (raw + 1.0) * 0.5
                 };
-                outs[0] = (shaped * self.lfo_depth.clamp(0.0, 1.0)).clamp(-1.0, 1.0);
+                outs[0] = (shaped * eff_depth).clamp(-1.0, 1.0);
             }
             ModulatorKind::Macro => {
-                let v = self.macro_value.clamp(0.0, 1.0);
+                let v = (self.macro_value + d0).clamp(0.0, 1.0);
                 outs[0] = if self.macro_bipolar { v * 2.0 - 1.0 } else { v };
             }
             ModulatorKind::Macro4 => {
                 for i in 0..4 {
-                    let v = self.macro4_values[i].clamp(0.0, 1.0);
+                    let v = (self.macro4_values[i] + param_deltas[i]).clamp(0.0, 1.0);
                     outs[i] = if self.macro4_bipolar[i] { v * 2.0 - 1.0 } else { v };
                 }
             }
@@ -1275,23 +1318,23 @@ impl ModulatorSlotState {
                 }
             }
             ModulatorKind::Xy => {
-                let x = self.xy_x.clamp(0.0, 1.0);
-                let y = self.xy_y.clamp(0.0, 1.0);
+                let x = (self.xy_x + d0).clamp(0.0, 1.0);
+                let y = (self.xy_y + d1).clamp(0.0, 1.0);
                 outs[0] = if self.xy_bipolar { x * 2.0 - 1.0 } else { x };
                 outs[1] = if self.xy_bipolar { y * 2.0 - 1.0 } else { y };
             }
             ModulatorKind::Vector4 => {
-                let x = self.xy_x.clamp(0.0, 1.0);
-                let y = self.xy_y.clamp(0.0, 1.0);
+                let x = (self.xy_x + d0).clamp(0.0, 1.0);
+                let y = (self.xy_y + d1).clamp(0.0, 1.0);
                 outs[0] = (1.0 - x) * y;
                 outs[1] = x * y;
                 outs[2] = (1.0 - x) * (1.0 - y);
                 outs[3] = x * (1.0 - y);
             }
             ModulatorKind::Vector8 => {
-                let x = self.xy_x.clamp(0.0, 1.0);
-                let y = self.xy_y.clamp(0.0, 1.0);
-                let z = self.vec8_z.clamp(0.0, 1.0);
+                let x = (self.xy_x + d0).clamp(0.0, 1.0);
+                let y = (self.xy_y + d1).clamp(0.0, 1.0);
+                let z = (self.vec8_z + d2).clamp(0.0, 1.0);
                 let fz = 1.0 - z;
                 let a = (1.0 - x) * y;
                 let b = x * y;
@@ -1307,11 +1350,15 @@ impl ModulatorSlotState {
                 outs[7] = d * z;
             }
             ModulatorKind::Math => {
-                outs[0] = self.math_op.apply(self.math_a, self.math_b);
+                let eff_a = (self.math_a + d0 * 2.0).clamp(-1.0, 1.0);
+                let eff_b = (self.math_b + d1 * 2.0).clamp(-1.0, 1.0);
+                outs[0] = self.math_op.apply(eff_a, eff_b);
             }
             ModulatorKind::Mix => {
-                let m = self.mix_amount.clamp(0.0, 1.0);
-                outs[0] = (self.mix_a * (1.0 - m) + self.mix_b * m).clamp(-1.0, 1.0);
+                let m = (self.mix_amount + d0).clamp(0.0, 1.0);
+                let eff_a = (self.mix_a + d1 * 2.0).clamp(-1.0, 1.0);
+                let eff_b = (self.mix_b + d2 * 2.0).clamp(-1.0, 1.0);
+                outs[0] = (eff_a * (1.0 - m) + eff_b * m).clamp(-1.0, 1.0);
             }
             ModulatorKind::Quantize => {
                 outs[0] = self.eval_quantize(self.quant_in);
@@ -2733,10 +2780,33 @@ pub fn add_bay_modulator(track_idx: usize, slot_idx: usize, kind: ModulatorKind)
     new_id
 }
 
+pub fn clear_bay_routes_for_modulator(track_idx: usize, slot_idx: usize, mod_id: u32) {
+    let project_slot = crate::views::remote_controls::PROJECT_MODULATOR_SLOT;
+    let mut map = bay_state_map().lock().unwrap();
+    for (&(tr, _sl), bay) in map.iter_mut() {
+        if tr != track_idx && !(tr == 0 && _sl == project_slot) {
+            continue;
+        }
+        for s in &mut bay.slots {
+            s.routes.retain(|r| {
+                !matches!(
+                    r.target,
+                    ModulationTarget::BayModParam {
+                        slot_idx: s_idx,
+                        mod_id: m_id,
+                        ..
+                    } if s_idx == slot_idx && m_id == mod_id
+                )
+            });
+        }
+    }
+}
+
 pub fn remove_bay_modulator(track_idx: usize, slot_idx: usize, mod_id: u32) {
     update_bay_state(track_idx, slot_idx, |bay| {
         bay.remove_modulator(mod_id);
     });
+    clear_bay_routes_for_modulator(track_idx, slot_idx, mod_id);
 }
 
 pub fn clear_bay_for_slot(track_idx: usize, slot_idx: usize) {
@@ -2970,16 +3040,96 @@ pub fn notify_bay_audio_level(track_idx: usize, peak: f32, rms: f32) {
     }
 }
 
-/// Suma las contribuciones de todos los moduladores de bay activos en `track_idx`
-/// (y en el Project Modulator Bay) para `target`. Devuelve `(matched, sum_raw, sum_delta, sum_amount, last_phase)`.
-pub fn evaluate_bay_modulation_for_target(
+fn collect_mod_param_deltas_locked(
+    map: &mut HashMap<(usize, usize), DeviceModulatorBay>,
+    track_idx: usize,
+    slot_idx: usize,
+    mod_id: u32,
+    transport: &LfoTransportState,
+    time_secs: f32,
+    visited: &mut Vec<(usize, u32)>,
+) -> [f32; 4] {
+    let project_slot = crate::views::remote_controls::PROJECT_MODULATOR_SLOT;
+    let mut active_mask = 0u8;
+    for (&(tr, sl), bay) in map.iter() {
+        if tr != track_idx && !(tr == 0 && sl == project_slot) {
+            continue;
+        }
+        for m in &bay.slots {
+            if !m.enabled || m.routes.is_empty() {
+                continue;
+            }
+            for r in &m.routes {
+                if let ModulationTarget::BayModParam {
+                    slot_idx: s,
+                    mod_id: mid,
+                    param_idx,
+                } = r.target
+                {
+                    if s == slot_idx && mid == mod_id && param_idx < 4 && r.amount.abs() >= 0.005 {
+                        active_mask |= 1 << param_idx;
+                    }
+                }
+            }
+        }
+    }
+    if active_mask == 0 {
+        return [0.0; 4];
+    }
+
+    let mut deltas = [0.0_f32; 4];
+    for p_idx in 0..4u8 {
+        if (active_mask & (1 << p_idx)) == 0 {
+            continue;
+        }
+        let target = ModulationTarget::BayModParam {
+            slot_idx,
+            mod_id,
+            param_idx: p_idx,
+        };
+        let (matched, _, sum_delta, _, _) = evaluate_bay_modulation_for_target_locked(
+            map,
+            track_idx,
+            target,
+            transport,
+            time_secs,
+            visited,
+        );
+        if matched {
+            deltas[p_idx as usize] = sum_delta;
+        }
+    }
+    deltas
+}
+
+fn evaluate_bay_modulation_for_target_locked(
+    map: &mut HashMap<(usize, usize), DeviceModulatorBay>,
     track_idx: usize,
     target: ModulationTarget,
     transport: &LfoTransportState,
+    time_secs: f32,
+    visited: &mut Vec<(usize, u32)>,
 ) -> (bool, f32, f32, f32, f32) {
     let project_slot = crate::views::remote_controls::PROJECT_MODULATOR_SLOT;
-    let time_secs = clock_time_secs();
-    let mut map = bay_state_map().lock().unwrap();
+
+    // Collect matching source slots first so we can evaluate each one without holding a borrow on `map`.
+    let mut sources: Vec<(usize, usize, u32)> = Vec::new();
+    for (&(tr, sl), bay) in map.iter() {
+        if tr != track_idx && !(tr == 0 && sl == project_slot) {
+            continue;
+        }
+        for m in &bay.slots {
+            if !m.enabled || m.routes.is_empty() {
+                continue;
+            }
+            if m.routes
+                .iter()
+                .any(|r| r.target == target && r.amount.abs() >= 0.005)
+            {
+                sources.push((tr, sl, m.id));
+            }
+        }
+    }
 
     let mut matched = false;
     let mut sum_raw = 0.0_f32;
@@ -2987,22 +3137,37 @@ pub fn evaluate_bay_modulation_for_target(
     let mut sum_amount = 0.0_f32;
     let mut last_phase = 0.0_f32;
 
-    for (&(tr, sl), bay) in map.iter_mut() {
-        if tr != track_idx && !(tr == 0 && sl == project_slot) {
-            continue;
-        }
-        for m in &mut bay.slots {
-            if !m.enabled || m.routes.is_empty() {
-                continue;
-            }
-            let has_match = m
-                .routes
-                .iter()
-                .any(|r| r.target == target && r.amount.abs() >= 0.005);
-            if !has_match {
-                continue;
-            }
-            let outs = m.evaluate(transport, time_secs);
+    for (tr, sl, mod_id) in sources {
+        let outs = if visited.contains(&(sl, mod_id)) {
+            // Cycle / self-modulation back-edge: use previous frame's cached output to avoid infinite recursion.
+            map.get(&(tr, sl))
+                .and_then(|bay| bay.slots.iter().find(|s| s.id == mod_id))
+                .map(|m| m.last_outputs)
+                .unwrap_or([0.0; 16])
+        } else {
+            visited.push((sl, mod_id));
+            let deltas = collect_mod_param_deltas_locked(
+                map,
+                track_idx,
+                sl,
+                mod_id,
+                transport,
+                time_secs,
+                visited,
+            );
+            let evaluated = map
+                .get_mut(&(tr, sl))
+                .and_then(|bay| bay.slots.iter_mut().find(|s| s.id == mod_id))
+                .map(|m| m.evaluate_with_mod(transport, time_secs, &deltas))
+                .unwrap_or([0.0; 16]);
+            visited.pop();
+            evaluated
+        };
+
+        if let Some(m) = map
+            .get(&(tr, sl))
+            .and_then(|bay| bay.slots.iter().find(|s| s.id == mod_id))
+        {
             for r in &m.routes {
                 if r.target == target && r.amount.abs() >= 0.005 {
                     let raw = outs.get(r.out_idx as usize).copied().unwrap_or(0.0);
@@ -3031,6 +3196,69 @@ pub fn evaluate_bay_modulation_for_target(
     }
 
     (matched, sum_raw, sum_delta, sum_amount, last_phase)
+}
+
+/// Evalúa todos los moduladores de `(track_idx, slot_idx)` aplicando sus modulaciones entrantes
+/// y devuelve una instantánea clonada lista para renderizar la UI del bay.
+pub fn evaluate_bay_slots_snapshot(
+    track_idx: usize,
+    slot_idx: usize,
+    transport: &LfoTransportState,
+) -> DeviceModulatorBay {
+    let time_secs = clock_time_secs();
+    let mut map = bay_state_map().lock().unwrap();
+    let mod_ids: Vec<u32> = map
+        .entry((track_idx, slot_idx))
+        .or_insert_with(DeviceModulatorBay::default)
+        .slots
+        .iter()
+        .map(|s| s.id)
+        .collect();
+
+    let mut visited = Vec::new();
+    for mod_id in mod_ids {
+        visited.clear();
+        visited.push((slot_idx, mod_id));
+        let deltas = collect_mod_param_deltas_locked(
+            &mut map,
+            track_idx,
+            slot_idx,
+            mod_id,
+            transport,
+            time_secs,
+            &mut visited,
+        );
+        if let Some(m) = map
+            .get_mut(&(track_idx, slot_idx))
+            .and_then(|bay| bay.slots.iter_mut().find(|s| s.id == mod_id))
+        {
+            m.evaluate_with_mod(transport, time_secs, &deltas);
+        }
+    }
+
+    map.get(&(track_idx, slot_idx))
+        .cloned()
+        .unwrap_or_else(DeviceModulatorBay::default)
+}
+
+/// Suma las contribuciones de todos los moduladores de bay activos en `track_idx`
+/// (y en el Project Modulator Bay) para `target`. Devuelve `(matched, sum_raw, sum_delta, sum_amount, last_phase)`.
+pub fn evaluate_bay_modulation_for_target(
+    track_idx: usize,
+    target: ModulationTarget,
+    transport: &LfoTransportState,
+) -> (bool, f32, f32, f32, f32) {
+    let time_secs = clock_time_secs();
+    let mut map = bay_state_map().lock().unwrap();
+    let mut visited = Vec::new();
+    evaluate_bay_modulation_for_target_locked(
+        &mut map,
+        track_idx,
+        target,
+        transport,
+        time_secs,
+        &mut visited,
+    )
 }
 
 /// Suma las contribuciones de todos los moduladores de bay activos en `track_idx`

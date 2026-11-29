@@ -7,16 +7,16 @@ use egui::{
 use hikaru_dsp::effects::lfo::{evaluate_waveform, LfoSyncMode, LfoWaveform, SyncRate};
 
 use crate::theme;
-use crate::ui::bitwig_kit;
 use crate::ui::fonts;
 
 use super::bay::{
-    get_bay_state, update_bay_state, MathOp, ModulatorKind, ModulatorSlotState, BAY_COL_WIDTH,
-    BAY_GAP, BAY_SLOTS_PER_COL,
+    clear_bay_routes_for_modulator, evaluate_bay_slots_snapshot, update_bay_state, MathOp,
+    ModulatorKind, ModulatorSlotState, BAY_COL_WIDTH, BAY_GAP, BAY_SLOTS_PER_COL,
 };
 use super::lfo_mod::{
     clear_mapping_mode, clock_time_secs, get_global_transport, is_bay_mapping_active,
-    toggle_bay_mapping_mode, ModulationTarget, MOD_ARROW_CYAN,
+    modulatable_bay_mod_knob, modulatable_bay_mod_slider, toggle_bay_mapping_mode,
+    ModulationTarget, MOD_ARROW_CYAN,
 };
 
 const CELL_BG: Color32 = Color32::from_rgb(0x24, 0x26, 0x2B);
@@ -68,7 +68,7 @@ pub fn render_device_modulator_bay(
     let transport = get_global_transport();
     let time_secs = clock_time_secs();
 
-    let mut bay = get_bay_state(track_idx, slot_idx);
+    let mut bay = evaluate_bay_slots_snapshot(track_idx, slot_idx, &transport);
     let mut dirty = false;
     let mut remove_id: Option<u32> = None;
     let mut any_lfo_active = false;
@@ -86,7 +86,7 @@ pub fn render_device_modulator_bay(
         let cell_rect = Rect::from_min_size(pos2(cell_x, cell_y), vec2(BAY_COL_WIDTH, cell_h));
 
         let m = &mut bay.slots[idx];
-        let outs = m.evaluate(&transport, time_secs);
+        let outs = m.last_outputs;
         if m.enabled
             && matches!(
                 m.kind,
@@ -220,7 +220,7 @@ pub fn render_device_modulator_bay(
             &title_resp,
             egui::PopupCloseBehavior::CloseOnClickOutside,
             |pop_ui| {
-                render_modulator_inspector(pop_ui, m, &mut dirty);
+                render_modulator_inspector(pop_ui, m, track_idx, slot_idx, &mut dirty);
             },
         );
 
@@ -305,6 +305,7 @@ pub fn render_device_modulator_bay(
 
     if let Some(id) = remove_id {
         bay.remove_modulator(id);
+        clear_bay_routes_for_modulator(track_idx, slot_idx, id);
         dirty = true;
     }
 
@@ -700,7 +701,7 @@ fn render_slot_body(
             let knob_d = rect.height().min(rect.width()).clamp(22.0, 28.0);
             let knob_r = Rect::from_center_size(rect.center(), vec2(knob_d, knob_d));
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(knob_r));
-            let (_, changed) = bitwig_kit::rotary_knob(
+            let (_, changed) = modulatable_bay_mod_knob(
                 &mut child,
                 knob_d,
                 &mut m.macro_value,
@@ -712,6 +713,11 @@ fn render_slot_body(
                     theme::TEXT_MUTED
                 },
                 m.macro_bipolar,
+                track_idx,
+                slot_idx,
+                m.id,
+                0,
+                "Macro",
             );
             if changed {
                 *dirty = true;
@@ -727,6 +733,7 @@ fn render_slot_body(
             } else {
                 theme::TEXT_MUTED
             };
+            let labels = ["M1", "M2", "M3", "M4"];
             for i in 0..4 {
                 let gx = (i % 2) as f32;
                 let gy = (i / 2) as f32;
@@ -736,7 +743,7 @@ fn render_slot_body(
                 );
                 let knob_r = Rect::from_center_size(sub.center(), vec2(knob_d, knob_d));
                 let mut child = ui.new_child(egui::UiBuilder::new().max_rect(knob_r));
-                let (resp, changed) = bitwig_kit::rotary_knob(
+                let (resp, changed) = modulatable_bay_mod_knob(
                     &mut child,
                     knob_d,
                     &mut m.macro4_values[i],
@@ -744,6 +751,11 @@ fn render_slot_body(
                     0.5,
                     col,
                     m.macro4_bipolar[i],
+                    track_idx,
+                    slot_idx,
+                    m.id,
+                    i as u8,
+                    labels[i],
                 );
                 resp.on_hover_text(format!("M{}: {:.0}%", i + 1, m.macro4_values[i] * 100.0));
                 if changed {
@@ -982,10 +994,36 @@ fn render_slot_body(
                 vec2(knob_d, knob_d),
             );
             let mut ch_a = ui.new_child(egui::UiBuilder::new().max_rect(r_a));
-            let (ra, ca) = bitwig_kit::rotary_knob(&mut ch_a, knob_d, &mut m.math_a, -1.0..=1.0, 0.5, col, true);
+            let (ra, ca) = modulatable_bay_mod_knob(
+                &mut ch_a,
+                knob_d,
+                &mut m.math_a,
+                -1.0..=1.0,
+                0.5,
+                col,
+                true,
+                track_idx,
+                slot_idx,
+                m.id,
+                0,
+                "Math A",
+            );
             ra.on_hover_text(format!("A: {:+.2}", m.math_a));
             let mut ch_b = ui.new_child(egui::UiBuilder::new().max_rect(r_b));
-            let (rb, cb) = bitwig_kit::rotary_knob(&mut ch_b, knob_d, &mut m.math_b, -1.0..=1.0, 0.5, col, true);
+            let (rb, cb) = modulatable_bay_mod_knob(
+                &mut ch_b,
+                knob_d,
+                &mut m.math_b,
+                -1.0..=1.0,
+                0.5,
+                col,
+                true,
+                track_idx,
+                slot_idx,
+                m.id,
+                1,
+                "Math B",
+            );
             rb.on_hover_text(format!("B: {:+.2}", m.math_b));
             if ca || cb {
                 *dirty = true;
@@ -998,7 +1036,7 @@ fn render_slot_body(
                 vec2(knob_d, knob_d),
             );
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(knob_r));
-            let (resp, changed) = bitwig_kit::rotary_knob(
+            let (resp, changed) = modulatable_bay_mod_knob(
                 &mut child,
                 knob_d,
                 &mut m.mix_amount,
@@ -1006,6 +1044,11 @@ fn render_slot_body(
                 0.5,
                 if m.enabled { MOD_ORANGE } else { theme::TEXT_MUTED },
                 false,
+                track_idx,
+                slot_idx,
+                m.id,
+                0,
+                "Mix",
             );
             resp.on_hover_text(format!(
                 "Mix: {:.0}% (A={:+.2}, B={:+.2} → Out={:+.2})",
@@ -2291,7 +2334,13 @@ fn render_slot_body(
     }
 }
 
-fn render_modulator_inspector(ui: &mut Ui, m: &mut ModulatorSlotState, dirty: &mut bool) {
+fn render_modulator_inspector(
+    ui: &mut Ui,
+    m: &mut ModulatorSlotState,
+    track_idx: usize,
+    slot_idx: usize,
+    dirty: &mut bool,
+) {
     ui.set_min_width(196.0);
     ui.horizontal(|ui| {
         ui.label(
@@ -2348,15 +2397,18 @@ fn render_modulator_inspector(ui: &mut Ui, m: &mut ModulatorSlotState, dirty: &m
             });
             match m.lfo_sync_mode {
                 LfoSyncMode::FreeHz => {
-                    if ui
-                        .add(
-                            egui::Slider::new(&mut m.lfo_rate_hz, 0.05..=25.0)
-                                .logarithmic(true)
-                                .suffix(" Hz")
-                                .text("Rate"),
-                        )
-                        .changed()
-                    {
+                    if modulatable_bay_mod_slider(
+                        ui,
+                        &mut m.lfo_rate_hz,
+                        0.05..=25.0,
+                        true,
+                        " Hz",
+                        "Rate",
+                        track_idx,
+                        slot_idx,
+                        m.id,
+                        0,
+                    ) {
                         *dirty = true;
                     }
                 }
@@ -2384,20 +2436,32 @@ fn render_modulator_inspector(ui: &mut Ui, m: &mut ModulatorSlotState, dirty: &m
                     }
                 }
             }
-            if ui
-                .add(egui::Slider::new(&mut m.lfo_depth, 0.0..=1.0).text("Depth"))
-                .changed()
-            {
+            if modulatable_bay_mod_slider(
+                ui,
+                &mut m.lfo_depth,
+                0.0..=1.0,
+                false,
+                "",
+                "Depth",
+                track_idx,
+                slot_idx,
+                m.id,
+                1,
+            ) {
                 *dirty = true;
             }
-            if ui
-                .add(
-                    egui::Slider::new(&mut m.lfo_phase_deg, 0.0..=360.0)
-                        .suffix("°")
-                        .text("Phase"),
-                )
-                .changed()
-            {
+            if modulatable_bay_mod_slider(
+                ui,
+                &mut m.lfo_phase_deg,
+                0.0..=360.0,
+                false,
+                "°",
+                "Phase",
+                track_idx,
+                slot_idx,
+                m.id,
+                2,
+            ) {
                 *dirty = true;
             }
             ui.horizontal(|ui| {
@@ -2445,26 +2509,46 @@ fn render_modulator_inspector(ui: &mut Ui, m: &mut ModulatorSlotState, dirty: &m
                 m.lfo_sync_rate = SyncRate::ALL[idx];
                 *dirty = true;
             }
-            if ui
-                .add(egui::Slider::new(&mut m.beat_lfo_skew, 0.05..=0.95).text("Skew"))
-                .changed()
-            {
+            if modulatable_bay_mod_slider(
+                ui,
+                &mut m.beat_lfo_skew,
+                0.05..=0.95,
+                false,
+                "",
+                "Skew",
+                track_idx,
+                slot_idx,
+                m.id,
+                3,
+            ) {
                 *dirty = true;
             }
-            if ui
-                .add(egui::Slider::new(&mut m.lfo_depth, 0.0..=1.0).text("Depth"))
-                .changed()
-            {
+            if modulatable_bay_mod_slider(
+                ui,
+                &mut m.lfo_depth,
+                0.0..=1.0,
+                false,
+                "",
+                "Depth",
+                track_idx,
+                slot_idx,
+                m.id,
+                1,
+            ) {
                 *dirty = true;
             }
-            if ui
-                .add(
-                    egui::Slider::new(&mut m.lfo_phase_deg, 0.0..=360.0)
-                        .suffix("°")
-                        .text("Phase"),
-                )
-                .changed()
-            {
+            if modulatable_bay_mod_slider(
+                ui,
+                &mut m.lfo_phase_deg,
+                0.0..=360.0,
+                false,
+                "°",
+                "Phase",
+                track_idx,
+                slot_idx,
+                m.id,
+                2,
+            ) {
                 *dirty = true;
             }
             if ui.checkbox(&mut m.lfo_bipolar, "Bipolar (±)").changed() {
@@ -2472,10 +2556,18 @@ fn render_modulator_inspector(ui: &mut Ui, m: &mut ModulatorSlotState, dirty: &m
             }
         }
         ModulatorKind::Macro => {
-            if ui
-                .add(egui::Slider::new(&mut m.macro_value, 0.0..=1.0).text("Value"))
-                .changed()
-            {
+            if modulatable_bay_mod_slider(
+                ui,
+                &mut m.macro_value,
+                0.0..=1.0,
+                false,
+                "",
+                "Value",
+                track_idx,
+                slot_idx,
+                m.id,
+                0,
+            ) {
                 *dirty = true;
             }
             if ui.checkbox(&mut m.macro_bipolar, "Bipolar (±)").changed() {
@@ -2483,15 +2575,21 @@ fn render_modulator_inspector(ui: &mut Ui, m: &mut ModulatorSlotState, dirty: &m
             }
         }
         ModulatorKind::Macro4 => {
+            let labels = ["M1", "M2", "M3", "M4"];
             for i in 0..4 {
                 ui.horizontal(|ui| {
-                    if ui
-                        .add(
-                            egui::Slider::new(&mut m.macro4_values[i], 0.0..=1.0)
-                                .text(format!("M{}", i + 1)),
-                        )
-                        .changed()
-                    {
+                    if modulatable_bay_mod_slider(
+                        ui,
+                        &mut m.macro4_values[i],
+                        0.0..=1.0,
+                        false,
+                        "",
+                        labels[i],
+                        track_idx,
+                        slot_idx,
+                        m.id,
+                        i as u8,
+                    ) {
                         *dirty = true;
                     }
                     if ui
@@ -2535,16 +2633,32 @@ fn render_modulator_inspector(ui: &mut Ui, m: &mut ModulatorSlotState, dirty: &m
             }
         }
         ModulatorKind::Xy => {
-            if ui
-                .add(egui::Slider::new(&mut m.xy_x, 0.0..=1.0).text("X"))
-                .changed()
-            {
+            if modulatable_bay_mod_slider(
+                ui,
+                &mut m.xy_x,
+                0.0..=1.0,
+                false,
+                "",
+                "X",
+                track_idx,
+                slot_idx,
+                m.id,
+                0,
+            ) {
                 *dirty = true;
             }
-            if ui
-                .add(egui::Slider::new(&mut m.xy_y, 0.0..=1.0).text("Y"))
-                .changed()
-            {
+            if modulatable_bay_mod_slider(
+                ui,
+                &mut m.xy_y,
+                0.0..=1.0,
+                false,
+                "",
+                "Y",
+                track_idx,
+                slot_idx,
+                m.id,
+                1,
+            ) {
                 *dirty = true;
             }
             ui.horizontal(|ui| {
@@ -2573,16 +2687,32 @@ fn render_modulator_inspector(ui: &mut Ui, m: &mut ModulatorSlotState, dirty: &m
                 }
             });
             ui.separator();
-            if ui
-                .add(egui::Slider::new(&mut m.math_a, -1.0..=1.0).text("Input A"))
-                .changed()
-            {
+            if modulatable_bay_mod_slider(
+                ui,
+                &mut m.math_a,
+                -1.0..=1.0,
+                false,
+                "",
+                "Input A",
+                track_idx,
+                slot_idx,
+                m.id,
+                0,
+            ) {
                 *dirty = true;
             }
-            if ui
-                .add(egui::Slider::new(&mut m.math_b, -1.0..=1.0).text("Input B"))
-                .changed()
-            {
+            if modulatable_bay_mod_slider(
+                ui,
+                &mut m.math_b,
+                -1.0..=1.0,
+                false,
+                "",
+                "Input B",
+                track_idx,
+                slot_idx,
+                m.id,
+                1,
+            ) {
                 *dirty = true;
             }
             ui.label(
@@ -2592,22 +2722,46 @@ fn render_modulator_inspector(ui: &mut Ui, m: &mut ModulatorSlotState, dirty: &m
             );
         }
         ModulatorKind::Mix => {
-            if ui
-                .add(egui::Slider::new(&mut m.mix_a, -1.0..=1.0).text("Input A"))
-                .changed()
-            {
+            if modulatable_bay_mod_slider(
+                ui,
+                &mut m.mix_a,
+                -1.0..=1.0,
+                false,
+                "",
+                "Input A",
+                track_idx,
+                slot_idx,
+                m.id,
+                1,
+            ) {
                 *dirty = true;
             }
-            if ui
-                .add(egui::Slider::new(&mut m.mix_b, -1.0..=1.0).text("Input B"))
-                .changed()
-            {
+            if modulatable_bay_mod_slider(
+                ui,
+                &mut m.mix_b,
+                -1.0..=1.0,
+                false,
+                "",
+                "Input B",
+                track_idx,
+                slot_idx,
+                m.id,
+                2,
+            ) {
                 *dirty = true;
             }
-            if ui
-                .add(egui::Slider::new(&mut m.mix_amount, 0.0..=1.0).text("Mix"))
-                .changed()
-            {
+            if modulatable_bay_mod_slider(
+                ui,
+                &mut m.mix_amount,
+                0.0..=1.0,
+                false,
+                "",
+                "Mix",
+                track_idx,
+                slot_idx,
+                m.id,
+                0,
+            ) {
                 *dirty = true;
             }
             let out = (m.mix_a * (1.0 - m.mix_amount) + m.mix_b * m.mix_amount).clamp(-1.0, 1.0);

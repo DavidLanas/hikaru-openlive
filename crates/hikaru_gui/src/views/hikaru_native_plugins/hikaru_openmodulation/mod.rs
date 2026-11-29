@@ -814,4 +814,123 @@ mod tests {
         assert!(!has_active_external_modulations(tr, sl));
         clear_bay_for_slot(tr, sl);
     }
+
+    #[test]
+    fn bay_modulators_can_modulate_each_other_and_themselves_safely() {
+        let tr = 77;
+        let sl = 3;
+        clear_bay_for_slot(tr, sl);
+        ensure_empty_bay_for_slot(tr, sl);
+
+        let m1_id = add_bay_modulator(tr, sl, ModulatorKind::Macro);
+        let m2_id = add_bay_modulator(tr, sl, ModulatorKind::Macro);
+        let lfo_id = add_bay_modulator(tr, sl, ModulatorKind::ClassicLfo);
+
+        update_bay_state(tr, sl, |bay| {
+            // M1 = 0.5 (unipolar -> out = 0.5)
+            let m1 = bay.slots.iter_mut().find(|s| s.id == m1_id).unwrap();
+            m1.macro_value = 0.5;
+            m1.macro_bipolar = false;
+
+            // M2 = 0.2 (unipolar)
+            let m2 = bay.slots.iter_mut().find(|s| s.id == m2_id).unwrap();
+            m2.macro_value = 0.2;
+            m2.macro_bipolar = false;
+
+            // LFO depth = 0.5, bipolar
+            let lfo = bay.slots.iter_mut().find(|s| s.id == lfo_id).unwrap();
+            lfo.lfo_depth = 0.5;
+            lfo.lfo_bipolar = true;
+        });
+
+        // 1. M1 -> M2 (amount +0.6): M2 effective = 0.2 + 0.5 * 0.6 = 0.5
+        //    M2 -> OpenPoly Cutoff (amount +0.8): Cutoff delta = 0.5 * 0.8 = 0.4
+        let src_m1 = ModSourceId::DeviceBay {
+            track_idx: tr,
+            slot_idx: sl,
+            mod_id: m1_id,
+            out_idx: 0,
+        };
+        let target_m2 = ModulationTarget::BayModParam {
+            slot_idx: sl,
+            mod_id: m2_id,
+            param_idx: 0,
+        };
+        lfo_mod::set_target_route_amount(src_m1, target_m2, 0.6);
+        bay::set_bay_route_amount(tr, sl, m2_id, 0, "OpenPoly", "CUTOFF", 0.8);
+
+        let mod_m2 = lfo_mod::get_bay_mod_param_modulation(tr, sl, m2_id, 0)
+            .expect("M1 should modulate M2");
+        assert!((mod_m2.delta - 0.3).abs() < 1e-4, "0.5 * 0.6 = 0.3, got {}", mod_m2.delta);
+
+        let cutoff_mod = get_modulation(tr, "OpenPoly", "CUTOFF")
+            .expect("Chained M1 -> M2 -> Cutoff should evaluate");
+        assert!(
+            (cutoff_mod.delta - 0.4).abs() < 1e-4,
+            "Expected (0.2 + 0.3) * 0.8 = 0.4, got {}",
+            cutoff_mod.delta
+        );
+
+        // 2. M1 -> LFO Depth (param_idx = 1, amount +1.0): LFO effective depth = 0.5 + 0.5 = 1.0
+        let target_lfo_depth = ModulationTarget::BayModParam {
+            slot_idx: sl,
+            mod_id: lfo_id,
+            param_idx: 1,
+        };
+        lfo_mod::set_target_route_amount(src_m1, target_lfo_depth, 1.0);
+        let lfo_depth_mod = lfo_mod::get_bay_mod_param_modulation(tr, sl, lfo_id, 1)
+            .expect("M1 should modulate LFO depth");
+        assert!((lfo_depth_mod.delta - 0.5).abs() < 1e-4);
+
+        // 3. Cycle / Self-modulation safety: LFO -> LFO Rate (self) & M2 -> M1 (cycle)
+        let src_lfo = ModSourceId::DeviceBay {
+            track_idx: tr,
+            slot_idx: sl,
+            mod_id: lfo_id,
+            out_idx: 0,
+        };
+        lfo_mod::set_target_route_amount(
+            src_lfo,
+            ModulationTarget::BayModParam {
+                slot_idx: sl,
+                mod_id: lfo_id,
+                param_idx: 0,
+            },
+            0.25,
+        );
+        let src_m2 = ModSourceId::DeviceBay {
+            track_idx: tr,
+            slot_idx: sl,
+            mod_id: m2_id,
+            out_idx: 0,
+        };
+        lfo_mod::set_target_route_amount(
+            src_m2,
+            ModulationTarget::BayModParam {
+                slot_idx: sl,
+                mod_id: m1_id,
+                param_idx: 0,
+            },
+            0.2,
+        );
+
+        // Should evaluate cleanly without infinite recursion or panic
+        let snapshot = bay::evaluate_bay_slots_snapshot(tr, sl, &LfoTransportState::default());
+        assert_eq!(snapshot.slots.len(), 3);
+        let _ = get_modulation(tr, "OpenPoly", "CUTOFF");
+
+        // 4. Save/restore roundtrip for ModulationTarget::BayModParam
+        let key = target_m2.save_key();
+        assert_eq!(key, format!("baymod:{sl}:{m2_id}:0"));
+        assert_eq!(
+            ModulationTarget::parse_saved(&key, ModulationTarget::None),
+            target_m2
+        );
+
+        // 5. Removing M2 cleans up routes targeting M2
+        remove_bay_modulator(tr, sl, m2_id);
+        assert!(lfo_mod::get_bay_mod_param_modulation(tr, sl, m2_id, 0).is_none());
+
+        clear_bay_for_slot(tr, sl);
+    }
 }

@@ -73,6 +73,12 @@ pub enum ModulationTarget {
         slot_idx: usize,
         param_id: u32,
     },
+    /// Parámetro interno de un modulador en el Device Modulator Bay `(slot_idx, mod_id, param_idx)`.
+    BayModParam {
+        slot_idx: usize,
+        mod_id: u32,
+        param_idx: u8,
+    },
     #[default]
     None,
 }
@@ -145,6 +151,7 @@ impl ModulationTarget {
             ModulationTarget::OpenEq3Mid => "OpenEQ3: Mid Gain",
             ModulationTarget::OpenEq3High => "OpenEQ3: High Gain",
             ModulationTarget::ExternalParam { .. } => "Plugin Param",
+            ModulationTarget::BayModParam { .. } => "Modulator Param",
             ModulationTarget::None => "Unassigned (None)",
         }
     }
@@ -154,6 +161,11 @@ impl ModulationTarget {
             ModulationTarget::ExternalParam { slot_idx, param_id } => {
                 format!("Plugin #{} · Param {}", slot_idx + 1, param_id)
             }
+            ModulationTarget::BayModParam {
+                mod_id, param_idx, ..
+            } => {
+                format!("Mod #{} · P{}", mod_id, param_idx + 1)
+            }
             _ => self.label().to_string(),
         }
     }
@@ -162,6 +174,13 @@ impl ModulationTarget {
         match self {
             ModulationTarget::ExternalParam { slot_idx, param_id } => {
                 format!("ext:{slot_idx}:{param_id}")
+            }
+            ModulationTarget::BayModParam {
+                slot_idx,
+                mod_id,
+                param_idx,
+            } => {
+                format!("baymod:{slot_idx}:{mod_id}:{param_idx}")
             }
             _ => self.label().to_string(),
         }
@@ -200,6 +219,7 @@ impl ModulationTarget {
             | ModulationTarget::OpenEq3Mid
             | ModulationTarget::OpenEq3High => "OpenEQ3",
             ModulationTarget::ExternalParam { .. } => "ExternalPlugin",
+            ModulationTarget::BayModParam { .. } => "BayModulator",
             ModulationTarget::None => "",
         }
     }
@@ -237,6 +257,7 @@ impl ModulationTarget {
             ModulationTarget::OpenEq3Mid => "Mid Gain",
             ModulationTarget::OpenEq3High => "High Gain",
             ModulationTarget::ExternalParam { .. } => "",
+            ModulationTarget::BayModParam { .. } => "",
             ModulationTarget::None => "",
         }
     }
@@ -278,6 +299,22 @@ impl ModulationTarget {
             if let (Some(sl), Some(pid)) = (parts.next(), parts.next()) {
                 if let (Ok(slot_idx), Ok(param_id)) = (sl.parse::<usize>(), pid.parse::<u32>()) {
                     return ModulationTarget::ExternalParam { slot_idx, param_id };
+                }
+            }
+        }
+        if let Some(rest) = label.strip_prefix("baymod:") {
+            let mut parts = rest.split(':');
+            if let (Some(sl), Some(mid), Some(pid)) = (parts.next(), parts.next(), parts.next()) {
+                if let (Ok(slot_idx), Ok(mod_id), Ok(param_idx)) = (
+                    sl.parse::<usize>(),
+                    mid.parse::<u32>(),
+                    pid.parse::<u8>(),
+                ) {
+                    return ModulationTarget::BayModParam {
+                        slot_idx,
+                        mod_id,
+                        param_idx,
+                    };
                 }
             }
         }
@@ -967,14 +1004,11 @@ pub fn get_modulation(track_idx: usize, device: &str, param: &str) -> Option<Act
 }
 
 /// Evalúa todas las modulaciones activas (LFO MOD + Device Modulator Bay +
-/// Track Modulators + Project Modulators) dirigidas al parámetro público
-/// `(slot_idx, param_id)` de un plugin externo VST3/CLAP en `track_idx`.
-pub fn get_external_param_modulation(
+/// Track Modulators + Project Modulators) dirigidas a un `ModulationTarget` en `track_idx`.
+pub fn get_target_modulation(
     track_idx: usize,
-    slot_idx: usize,
-    param_id: u32,
+    target: ModulationTarget,
 ) -> Option<ActiveModulation> {
-    let target = ModulationTarget::ExternalParam { slot_idx, param_id };
     let transport = get_global_transport();
 
     let mut matched = false;
@@ -1035,6 +1069,38 @@ pub fn get_external_param_modulation(
     }
 }
 
+/// Evalúa todas las modulaciones activas (LFO MOD + Device Modulator Bay +
+/// Track Modulators + Project Modulators) dirigidas al parámetro público
+/// `(slot_idx, param_id)` de un plugin externo VST3/CLAP en `track_idx`.
+pub fn get_external_param_modulation(
+    track_idx: usize,
+    slot_idx: usize,
+    param_id: u32,
+) -> Option<ActiveModulation> {
+    get_target_modulation(
+        track_idx,
+        ModulationTarget::ExternalParam { slot_idx, param_id },
+    )
+}
+
+/// Evalúa todas las modulaciones activas dirigidas a un parámetro interno de modulador
+/// `(slot_idx, mod_id, param_idx)` dentro del Device Modulator Bay en `track_idx`.
+pub fn get_bay_mod_param_modulation(
+    track_idx: usize,
+    slot_idx: usize,
+    mod_id: u32,
+    param_idx: u8,
+) -> Option<ActiveModulation> {
+    get_target_modulation(
+        track_idx,
+        ModulationTarget::BayModParam {
+            slot_idx,
+            mod_id,
+            param_idx,
+        },
+    )
+}
+
 /// Fuente de mapping activa aplicable a un plugin externo en `(track_idx, slot_idx)`:
 /// acepta el Device Modulator Bay del propio plugin, el Track Modulator Bay de la pista,
 /// el Project Modulator Bay (`(0, PROJECT_MODULATOR_SLOT)`) y cualquier OpenLFO MOD de la pista.
@@ -1057,9 +1123,8 @@ pub fn active_mapping_source_for_external(track_idx: usize, slot_idx: usize) -> 
     }
 }
 
-/// Lee el monto de modulación (`-1.0..=1.0`) de `src` hacia un parámetro externo `(slot_idx, param_id)`.
-pub fn get_external_route_amount(src: ModSourceId, slot_idx: usize, param_id: u32) -> f32 {
-    let target = ModulationTarget::ExternalParam { slot_idx, param_id };
+/// Lee el monto de modulación (`-1.0..=1.0`) de `src` hacia un `ModulationTarget`.
+pub fn get_target_route_amount(src: ModSourceId, target: ModulationTarget) -> f32 {
     match src {
         ModSourceId::LfoMod {
             track_idx,
@@ -1082,14 +1147,8 @@ pub fn get_external_route_amount(src: ModSourceId, slot_idx: usize, param_id: u3
     }
 }
 
-/// Fija (o borra si `|amount| < 0.005`) la ruta de modulación de `src` hacia `(slot_idx, param_id)`.
-pub fn set_external_route_amount(
-    src: ModSourceId,
-    slot_idx: usize,
-    param_id: u32,
-    amount: f32,
-) {
-    let target = ModulationTarget::ExternalParam { slot_idx, param_id };
+/// Fija (o borra si `|amount| < 0.005`) la ruta de modulación de `src` hacia `target`.
+pub fn set_target_route_amount(src: ModSourceId, target: ModulationTarget, amount: f32) {
     match src {
         ModSourceId::LfoMod {
             track_idx,
@@ -1113,6 +1172,25 @@ pub fn set_external_route_amount(
             track_idx, bay_slot, mod_id, out_idx, target, amount,
         ),
     }
+}
+
+/// Lee el monto de modulación (`-1.0..=1.0`) de `src` hacia un parámetro externo `(slot_idx, param_id)`.
+pub fn get_external_route_amount(src: ModSourceId, slot_idx: usize, param_id: u32) -> f32 {
+    get_target_route_amount(src, ModulationTarget::ExternalParam { slot_idx, param_id })
+}
+
+/// Fija (o borra si `|amount| < 0.005`) la ruta de modulación de `src` hacia `(slot_idx, param_id)`.
+pub fn set_external_route_amount(
+    src: ModSourceId,
+    slot_idx: usize,
+    param_id: u32,
+    amount: f32,
+) {
+    set_target_route_amount(
+        src,
+        ModulationTarget::ExternalParam { slot_idx, param_id },
+        amount,
+    );
 }
 
 /// Limpia todas las modulaciones dirigidas al parámetro externo `(slot_idx, param_id)` en `track_idx`.
@@ -1337,6 +1415,12 @@ enum KnobModTarget<'a> {
         param_id: u32,
         label: &'a str,
     },
+    BayModParam {
+        slot_idx: usize,
+        mod_id: u32,
+        param_idx: u8,
+        label: &'a str,
+    },
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1357,7 +1441,7 @@ fn render_modulatable_knob_impl(
     let base_norm = ((*value - lo) / span).clamp(0.0, 1.0);
     let param_label = match target {
         KnobModTarget::DeviceParam { param, .. } => param,
-        KnobModTarget::SlotParam { label, .. } => label,
+        KnobModTarget::SlotParam { label, .. } | KnobModTarget::BayModParam { label, .. } => label,
     };
 
     // Check if Remote Control Mapping Mode is active
@@ -1383,7 +1467,8 @@ fn render_modulatable_knob_impl(
     // Check if Bitwig modulation mapping mode is active
     let active_src = match target {
         KnobModTarget::DeviceParam { .. } => active_mapping_source_for_track(track_idx),
-        KnobModTarget::SlotParam { slot_idx, .. } => {
+        KnobModTarget::SlotParam { slot_idx, .. }
+        | KnobModTarget::BayModParam { slot_idx, .. } => {
             active_mapping_source_for_external(track_idx, slot_idx)
         }
     };
@@ -1410,6 +1495,19 @@ fn render_modulatable_knob_impl(
             KnobModTarget::SlotParam {
                 slot_idx, param_id, ..
             } => get_external_route_amount(mod_src, slot_idx, param_id),
+            KnobModTarget::BayModParam {
+                slot_idx,
+                mod_id,
+                param_idx,
+                ..
+            } => get_target_route_amount(
+                mod_src,
+                ModulationTarget::BayModParam {
+                    slot_idx,
+                    mod_id,
+                    param_idx,
+                },
+            ),
         };
         let mut amt_changed = false;
 
@@ -1453,6 +1551,20 @@ fn render_modulatable_knob_impl(
                 KnobModTarget::SlotParam {
                     slot_idx, param_id, ..
                 } => set_external_route_amount(mod_src, slot_idx, param_id, route_amt),
+                KnobModTarget::BayModParam {
+                    slot_idx,
+                    mod_id,
+                    param_idx,
+                    ..
+                } => set_target_route_amount(
+                    mod_src,
+                    ModulationTarget::BayModParam {
+                        slot_idx,
+                        mod_id,
+                        param_idx,
+                    },
+                    route_amt,
+                ),
             }
         }
 
@@ -1543,6 +1655,12 @@ fn render_modulatable_knob_impl(
             KnobModTarget::SlotParam {
                 slot_idx, param_id, ..
             } => get_external_param_modulation(track_idx, slot_idx, param_id),
+            KnobModTarget::BayModParam {
+                slot_idx,
+                mod_id,
+                param_idx,
+                ..
+            } => get_bay_mod_param_modulation(track_idx, slot_idx, mod_id, param_idx),
         };
         if let Some(m) = active_mod {
             ui.ctx().request_repaint();
@@ -1630,6 +1748,188 @@ pub fn modulatable_slot_knob(
             label: param_label,
         },
     )
+}
+
+/// Knob rotatorio modulable para parámetros internos de moduladores en el Device Modulator Bay.
+#[allow(clippy::too_many_arguments)]
+pub fn modulatable_bay_mod_knob(
+    ui: &mut egui::Ui,
+    diameter: f32,
+    value: &mut f32,
+    range: std::ops::RangeInclusive<f32>,
+    default_value: f32,
+    arc_color: Color32,
+    bipolar: bool,
+    track_idx: usize,
+    slot_idx: usize,
+    mod_id: u32,
+    param_idx: u8,
+    param_label: &str,
+) -> (egui::Response, bool) {
+    render_modulatable_knob_impl(
+        ui,
+        diameter,
+        value,
+        range,
+        default_value,
+        arc_color,
+        bipolar,
+        track_idx,
+        KnobModTarget::BayModParam {
+            slot_idx,
+            mod_id,
+            param_idx,
+            label: param_label,
+        },
+    )
+}
+
+/// Slider horizontal modulable para parámetros de moduladores en el inspector del Device Modulator Bay.
+#[allow(clippy::too_many_arguments)]
+pub fn modulatable_bay_mod_slider(
+    ui: &mut egui::Ui,
+    value: &mut f32,
+    range: std::ops::RangeInclusive<f32>,
+    logarithmic: bool,
+    suffix: &str,
+    label: &str,
+    track_idx: usize,
+    slot_idx: usize,
+    mod_id: u32,
+    param_idx: u8,
+) -> bool {
+    let lo = *range.start();
+    let hi = *range.end();
+    let base_norm = if logarithmic && lo > 0.0 && hi > lo {
+        ((*value).clamp(lo, hi) / lo).ln() / (hi / lo).ln()
+    } else {
+        ((*value - lo) / (hi - lo).max(1.0e-6)).clamp(0.0, 1.0)
+    };
+    let target = ModulationTarget::BayModParam {
+        slot_idx,
+        mod_id,
+        param_idx,
+    };
+
+    if let Some(mod_src) = active_mapping_source_for_external(track_idx, slot_idx) {
+        let mut route_amt = get_target_route_amount(mod_src, target);
+        let mut amt_changed = false;
+        let desired_size = vec2(ui.available_width().max(130.0), 18.0);
+        let (rect, response) = ui.allocate_exact_size(desired_size, Sense::click_and_drag());
+
+        if response.double_clicked() {
+            route_amt = 0.0;
+            amt_changed = true;
+        } else if response.dragged() {
+            let fine = ui.input(|i| i.modifiers.shift);
+            let sens = if fine { 0.0015 } else { 0.006 };
+            let delta = (response.drag_delta().x - response.drag_delta().y) * sens;
+            if delta.abs() > 0.0 {
+                route_amt = (route_amt + delta).clamp(-1.0, 1.0);
+                amt_changed = true;
+            }
+        }
+        let scroll_y = ui.input(|i| i.raw_scroll_delta.y);
+        if response.hovered() && scroll_y.abs() > 0.0 {
+            let step = if scroll_y > 0.0 { 0.05 } else { -0.05 };
+            route_amt = (route_amt + step).clamp(-1.0, 1.0);
+            amt_changed = true;
+        }
+        if amt_changed {
+            set_target_route_amount(mod_src, target, route_amt);
+        }
+
+        if ui.is_rect_visible(rect) {
+            let p = ui.painter();
+            p.rect_filled(rect, 3.0, Color32::from_rgb(0x22, 0x26, 0x2E));
+            p.rect_stroke(
+                rect,
+                3.0,
+                Stroke::new(
+                    if response.hovered() || response.dragged() {
+                        1.5
+                    } else {
+                        1.0
+                    },
+                    MOD_ARROW_CYAN,
+                ),
+                egui::StrokeKind::Inside,
+            );
+            let inner = rect.shrink2(vec2(3.0, 3.0));
+            let base_x = inner.min.x + base_norm * inner.width();
+            let mod_norm = (base_norm + route_amt).clamp(0.0, 1.0);
+            let mod_x = inner.min.x + mod_norm * inner.width();
+            let range_r = Rect::from_min_max(
+                pos2(base_x.min(mod_x), inner.min.y),
+                pos2(base_x.max(mod_x), inner.max.y),
+            );
+            p.rect_filled(
+                range_r,
+                2.0,
+                Color32::from_rgba_unmultiplied(0x46, 0xC8, 0xF5, 160),
+            );
+            p.line_segment(
+                [pos2(base_x, inner.min.y), pos2(base_x, inner.max.y)],
+                Stroke::new(1.5, Color32::WHITE),
+            );
+            p.text(
+                rect.center(),
+                Align2::CENTER_CENTER,
+                format!("{label}: {:+.0}%", route_amt * 100.0),
+                egui::FontId::proportional(10.0),
+                Color32::WHITE,
+            );
+        }
+        if response.dragged() {
+            paint_drag_value_pill(
+                ui.ctx(),
+                rect.center_top(),
+                &format!("{:+.1} %", route_amt * 100.0),
+            );
+        } else if response.hovered() {
+            ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
+        }
+        response.on_hover_text(format!(
+            "MOD → {label}: {:+.0}% (Drag to adjust • Double-click to clear • Esc to finish)",
+            route_amt * 100.0
+        ));
+        return false;
+    }
+
+    let mut slider = egui::Slider::new(value, range).text(label);
+    if logarithmic {
+        slider = slider.logarithmic(true);
+    }
+    if !suffix.is_empty() {
+        slider = slider.suffix(suffix);
+    }
+    let resp = ui.add(slider);
+    if ui.is_rect_visible(resp.rect) {
+        if let Some(m) = get_bay_mod_param_modulation(track_idx, slot_idx, mod_id, param_idx) {
+            ui.ctx().request_repaint();
+            let p = ui.painter();
+            let r = resp.rect;
+            let bar_y0 = r.max.y - 3.0;
+            let bar_y1 = r.max.y - 1.0;
+            let w = (r.width() * 0.58).max(40.0);
+            let x0 = r.min.x + 2.0;
+            let base_x = x0 + base_norm * w;
+            let amt_x = x0 + (base_norm + m.amount).clamp(0.0, 1.0) * w;
+            let live_x = x0 + (base_norm + m.delta).clamp(0.0, 1.0) * w;
+            p.rect_filled(
+                Rect::from_min_max(pos2(base_x.min(amt_x), bar_y0), pos2(base_x.max(amt_x), bar_y1)),
+                1.0,
+                Color32::from_rgba_unmultiplied(0x46, 0xC8, 0xF5, 95),
+            );
+            p.rect_filled(
+                Rect::from_min_max(pos2(base_x.min(live_x), bar_y0), pos2(base_x.max(live_x), bar_y1)),
+                1.0,
+                MOD_ARROW_CYAN,
+            );
+            p.circle_filled(pos2(live_x, (bar_y0 + bar_y1) * 0.5), 1.8, Color32::WHITE);
+        }
+    }
+    resp.changed()
 }
 
 type SlotParamSentCache = Mutex<HashMap<(usize, usize, u32), f32>>;
