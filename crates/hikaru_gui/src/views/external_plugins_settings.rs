@@ -633,7 +633,7 @@ pub fn render(ctx: &Context, state: &mut AppState) {
 
             ui.horizontal(|ui| {
                 if ui.add(Button::new("+ Agregar ruta…").fill(SURFACE_BG)).clicked() {
-                    if let Some(folder) = rfd::FileDialog::new().pick_folder() {
+                    if let Some(folder) = crate::file_dialog::FileDialog::new().pick_folder() {
                         state.plugin_settings_state.custom_paths.push(folder.display().to_string());
                     }
                 }

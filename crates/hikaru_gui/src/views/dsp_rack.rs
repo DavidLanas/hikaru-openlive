@@ -255,7 +255,7 @@ pub fn save_device_chain_dialog(app: &AppState, track_idx: usize) {
         return;
     }
     let default_name = format!("{}_chain.hdp", track.name.to_lowercase().replace(' ', "_"));
-    if let Some(path) = rfd::FileDialog::new()
+    if let Some(path) = crate::file_dialog::FileDialog::new()
         .set_file_name(&default_name)
         .add_filter(hikaru_project_file::HDP_FILE_FILTER, &[hikaru_project_file::HDP_EXTENSION])
         .save_file()
@@ -359,7 +359,7 @@ pub fn export_device_bwpreset_dialog(app: &AppState, track_idx: usize, slot_idx:
     let Some(track) = app.current_tracks().get(track_idx) else { return };
     let Some(slot) = track.effects.get(slot_idx) else { return };
     let default_name = format!("{}.bwpreset", slot.name.to_lowercase().replace(' ', "_"));
-    if let Some(path) = rfd::FileDialog::new()
+    if let Some(path) = crate::file_dialog::FileDialog::new()
         .set_file_name(&default_name)
         .add_filter("Bitwig Preset (*.bwpreset)", &["bwpreset"])
         .save_file()
@@ -370,7 +370,7 @@ pub fn export_device_bwpreset_dialog(app: &AppState, track_idx: usize, slot_idx:
 }
 
 pub fn load_device_chain_dialog(app: &mut AppState, track_idx: usize) {
-    if let Some(path) = rfd::FileDialog::new()
+    if let Some(path) = crate::file_dialog::FileDialog::new()
         .add_filter(
             "Presets (Hikaru .hdp / Bitwig .bwpreset, .bwdevice, .bwremotecontrols)",
             &[
@@ -2861,7 +2861,7 @@ pub fn render(ui: &mut egui::Ui, app: &mut AppState) {
                                         false,
                                     );
                                     if smp_sb.clicked_folder {
-                                        if let Some(path) = rfd::FileDialog::new()
+                                        if let Some(path) = crate::file_dialog::FileDialog::new()
                                             .add_filter("Audio WAV", &["wav", "WAV"])
                                             .pick_file()
                                         {

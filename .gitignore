@@ -22,9 +22,6 @@ hikaru_openlive
 __pycache__/
 *.py[cod]
 
-# Logs y archivos personales de OpenCode.
-# .opencode/
-
 # Archivos de sistema.
 .DS_Store
 Thumbs.db

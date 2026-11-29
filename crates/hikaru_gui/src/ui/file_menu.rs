@@ -696,7 +696,7 @@ fn save_as_template(state: &mut AppState) {
         ),
     };
     let default_name = format!("{}-template.{}", project_stem(state), ext);
-    let Some(target) = rfd::FileDialog::new()
+    let Some(target) = crate::file_dialog::FileDialog::new()
         .set_title("Save as Template")
         .set_directory(&dir)
         .set_file_name(&default_name)
@@ -733,7 +733,7 @@ fn save_as_template(state: &mut AppState) {
 
 fn export_audio(state: &mut AppState) {
     let default_name = format!("{}.wav", project_stem(state));
-    let mut dialog = rfd::FileDialog::new()
+    let mut dialog = crate::file_dialog::FileDialog::new()
         .set_title("Export Audio (WAV)")
         .set_file_name(&default_name)
         .add_filter("WAV Audio (*.wav)", &["wav"]);
@@ -925,7 +925,7 @@ fn export_audio(state: &mut AppState) {
 
 fn export_midi(state: &mut AppState) {
     let default_name = format!("{}.mid", project_stem(state));
-    let mut dialog = rfd::FileDialog::new()
+    let mut dialog = crate::file_dialog::FileDialog::new()
         .set_title("Export MIDI")
         .set_file_name(&default_name)
         .add_filter("Standard MIDI File (*.mid)", &["mid", "midi"]);
@@ -984,7 +984,7 @@ fn export_midi(state: &mut AppState) {
 
 fn export_dawproject(state: &mut AppState) {
     let default_name = format!("{}.dawproject", project_stem(state));
-    let mut dialog = rfd::FileDialog::new()
+    let mut dialog = crate::file_dialog::FileDialog::new()
         .set_title("Export DAWproject")
         .set_file_name(&default_name)
         .add_filter(
@@ -1021,7 +1021,7 @@ fn export_bwtemplate(state: &mut AppState) {
     let dir = templates_dir();
     let _ = std::fs::create_dir_all(&dir);
     let default_name = format!("{}.bwtemplate", project_stem(state));
-    let Some(mut target) = rfd::FileDialog::new()
+    let Some(mut target) = crate::file_dialog::FileDialog::new()
         .set_title("Export Bitwig Template (.bwtemplate)")
         .set_directory(&dir)
         .set_file_name(&default_name)
@@ -1053,7 +1053,7 @@ fn export_bwtemplate(state: &mut AppState) {
 
 fn export_bwproject(state: &mut AppState) {
     let default_name = format!("{}.bwproject", project_stem(state));
-    let mut dialog = rfd::FileDialog::new()
+    let mut dialog = crate::file_dialog::FileDialog::new()
         .set_title("Export Bitwig Project (.bwproject)")
         .set_file_name(&default_name)
         .add_filter(

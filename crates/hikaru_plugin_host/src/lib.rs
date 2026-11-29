@@ -2,13 +2,18 @@
 // GNU Lesser General Public License v3
 // crates/hikaru_plugin_host/src/lib.rs
 
+#[cfg(not(target_arch = "wasm32"))]
 pub mod vst3;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod clap;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod platform;
 pub mod registry;
 pub mod scratch;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod floating_window;
 pub mod tap;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod xlib;
 
 // El envoltorio de ventana vive en `hikaru-wrapper/`, al lado de `src/` y no
@@ -16,10 +21,98 @@ pub mod xlib;
 // ese y no `src/hikaru_wrapper/`: la carpeta del módulo tiene que poder
 // auditarse por separado de la del crate, porque es la que tiene que explicar
 // por qué el editor del plugin no es una ventana del escritorio.
+#[cfg(not(target_arch = "wasm32"))]
 #[path = "../hikaru-wrapper/mod.rs"]
 pub mod hikaru_wrapper;
 
+#[cfg(target_arch = "wasm32")]
+pub mod hikaru_wrapper {
+    use std::path::Path;
+    use std::sync::mpsc::{Receiver, Sender};
+    use crate::{HostParentKind, PluginFormat};
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum FeedbackOrigin {
+        Editor,
+        Host,
+    }
+
+    #[derive(Debug, Clone)]
+    pub struct ParamFeedback {
+        pub changes: Vec<(u32, f32)>,
+        pub origin: FeedbackOrigin,
+        pub state: Option<Vec<u8>>,
+    }
+
+    #[derive(Debug, Clone)]
+    pub enum WrapperCommand {
+        Close,
+        SetParam { id: u32, value: f32 },
+        SetParamMod { id: u32, delta: f32 },
+        Raise,
+        Focus,
+        Resize(u32, u32),
+    }
+
+    #[derive(Debug, Clone, Default)]
+    pub struct WrapperConfig;
+
+    impl WrapperConfig {
+        pub fn bitwig_floating(_parent: HostParentKind) -> Self {
+            Self
+        }
+    }
+
+    #[derive(Debug, Clone, Default)]
+    pub struct WrapperRuntime;
+
+    #[derive(Debug, Clone)]
+    pub enum LoopExit {
+        Requested,
+        UserClosed,
+        Destroyed,
+        ConnectionLost(String),
+    }
+
+    pub struct HikaruWrapper;
+
+    impl HikaruWrapper {
+        #[allow(clippy::too_many_arguments)]
+        pub fn open_with_state(
+            _path: &Path,
+            _format: PluginFormat,
+            _title: &str,
+            _config: WrapperConfig,
+            _runtime: WrapperRuntime,
+            _cmd_rx: Receiver<WrapperCommand>,
+            _feedback_tx: Sender<ParamFeedback>,
+            _tap_key: crate::tap::TapKey,
+            _initial_state: Option<&[u8]>,
+            _initial_params: &[(u32, f32)],
+        ) -> Result<Self, String> {
+            Err("External VST3/CLAP plugin windows are not supported in WebAssembly".to_string())
+        }
+
+        pub fn plugin_name(&self) -> &str {
+            ""
+        }
+
+        pub fn is_child_of_daw(&self) -> bool {
+            false
+        }
+
+        pub fn is_borderless(&self) -> bool {
+            false
+        }
+
+        pub fn run_and_capture(self) -> (LoopExit, Option<Vec<u8>>, Vec<(u32, f32)>) {
+            (LoopExit::Requested, None, Vec::new())
+        }
+    }
+}
+
 pub use tap::PluginTap;
+#[cfg(not(target_arch = "wasm32"))]
 pub use hikaru_wrapper::{
     HostFrame, HostRelation, WrapperConfig, WrapperStyle, WrapperWindowType,
 };
@@ -36,6 +129,7 @@ pub use hikaru_wrapper::HikaruWrapper;
 ///
 /// El módulo pasó a llamarse `hikaru_wrapper` y la config `WrapperConfig`;
 /// este alias existe para no romper a los que importaban el nombre viejo.
+#[cfg(not(target_arch = "wasm32"))]
 pub use hikaru_wrapper::WrapperConfig as PluginWrapperConfig;
 
 /// Serializa la instanciación de plugins en todo el proceso.
@@ -65,8 +159,59 @@ use std::path::Path;
 
 pub use registry::{PluginDescriptor, PluginKind, PluginScanError, ScanReport};
 pub use scratch::PlanarScratch;
+#[cfg(not(target_arch = "wasm32"))]
 pub use vst3::Vst3Instance;
+#[cfg(not(target_arch = "wasm32"))]
 pub use clap::ClapInstance;
+
+#[cfg(target_arch = "wasm32")]
+pub struct Vst3Instance;
+#[cfg(target_arch = "wasm32")]
+pub struct ClapInstance;
+
+#[cfg(target_arch = "wasm32")]
+impl Vst3Instance {
+    pub fn load(_path: &Path) -> Result<Self, String> {
+        Err("VST3 plugins are not supported in WebAssembly".to_string())
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+impl ClapInstance {
+    pub fn load(_path: &Path) -> Result<Self, String> {
+        Err("CLAP plugins are not supported in WebAssembly".to_string())
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+impl PluginInstance for Vst3Instance {
+    fn process(&mut self, _buffer: &mut AudioBuffer) {}
+    fn show_gui_embedded(&mut self, _window_handle: RawWindowHandle) -> Result<(), String> {
+        Err("VST3 plugins are not supported in WebAssembly".to_string())
+    }
+    fn show_gui_floating(&mut self) -> Result<(), String> {
+        Err("VST3 plugins are not supported in WebAssembly".to_string())
+    }
+    fn hide_gui(&mut self) {}
+    fn get_name(&self) -> &str {
+        "VST3 (Unsupported in Web)"
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+impl PluginInstance for ClapInstance {
+    fn process(&mut self, _buffer: &mut AudioBuffer) {}
+    fn show_gui_embedded(&mut self, _window_handle: RawWindowHandle) -> Result<(), String> {
+        Err("CLAP plugins are not supported in WebAssembly".to_string())
+    }
+    fn show_gui_floating(&mut self) -> Result<(), String> {
+        Err("CLAP plugins are not supported in WebAssembly".to_string())
+    }
+    fn hide_gui(&mut self) {}
+    fn get_name(&self) -> &str {
+        "CLAP (Unsupported in Web)"
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PluginFormat {

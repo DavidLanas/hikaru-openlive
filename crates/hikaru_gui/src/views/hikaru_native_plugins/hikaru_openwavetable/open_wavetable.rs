@@ -1997,7 +1997,7 @@ pub fn save_openwavetable_preset(editor: &WavetableEditor) {
     } else {
         editor.table.name.clone()
     };
-    if let Some(path) = rfd::FileDialog::new()
+    if let Some(path) = crate::file_dialog::FileDialog::new()
         .set_file_name(&format!("{}.hdp", preset_name))
         .add_filter(hikaru_project_file::HDP_FILE_FILTER, &[hikaru_project_file::HDP_EXTENSION])
         .save_file()
@@ -2032,7 +2032,7 @@ pub fn save_openwavetable_preset(editor: &WavetableEditor) {
 }
 
 pub fn load_openwavetable_preset(editor: &mut WavetableEditor) {
-    if let Some(path) = rfd::FileDialog::new()
+    if let Some(path) = crate::file_dialog::FileDialog::new()
         .add_filter(hikaru_project_file::HDP_FILE_FILTER, &[hikaru_project_file::HDP_EXTENSION])
         .pick_file()
     {

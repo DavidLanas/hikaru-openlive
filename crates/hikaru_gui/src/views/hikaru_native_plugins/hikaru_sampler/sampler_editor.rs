@@ -1472,7 +1472,7 @@ pub fn render_sampler_state(ui: &mut Ui, sampler: &mut HikaruSampler, slot_idx: 
     });
 
     if pick_file_requested {
-        if let Some(path) = rfd::FileDialog::new()
+        if let Some(path) = crate::file_dialog::FileDialog::new()
             .add_filter("Audio / Multisample (*.wav, *.multisample)", &["wav", "WAV", "multisample"])
             .pick_file()
         {

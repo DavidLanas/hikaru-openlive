@@ -5,5 +5,7 @@ edition = "2021"
 license = "LGPL-3.0-or-later"
 
 [dependencies]
-alsa-sys = "0.4"
 hikaru_core = { path = "../hikaru_core" }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+alsa-sys = "0.4"

@@ -25,6 +25,10 @@
 use std::path::PathBuf;
 
 fn main() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("linux") {
+        return;
+    }
+
     println!("cargo:rerun-if-changed=../hikaru_plugin_host/hikaru-dlsym.map");
 
     // El script de versiones vive en el crate del plugin host, que es donde

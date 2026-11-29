@@ -1176,7 +1176,7 @@ fn render_remotes_body(
             }
             ui.separator();
             if ui.button("Import .bwremotecontrols...").clicked() {
-                if let Some(path) = rfd::FileDialog::new()
+                if let Some(path) = crate::file_dialog::FileDialog::new()
                     .add_filter("Bitwig Remote Controls", &["bwremotecontrols"])
                     .pick_file()
                 {
@@ -1198,7 +1198,7 @@ fn render_remotes_body(
                     "{}.bwremotecontrols",
                     dev_name.unwrap_or_else(|| "Default".to_string())
                 );
-                if let Some(path) = rfd::FileDialog::new()
+                if let Some(path) = crate::file_dialog::FileDialog::new()
                     .set_file_name(&default_name)
                     .add_filter("Bitwig Remote Controls", &["bwremotecontrols"])
                     .save_file()

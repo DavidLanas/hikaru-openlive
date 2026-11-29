@@ -1422,28 +1422,42 @@ impl WavetableViewportHandle {
         }
 
         let handle = self.clone();
+        #[cfg(not(target_arch = "wasm32"))]
         std::thread::spawn(move || {
             let result = pollster::block_on(WavetableViewport::connect());
-
-            match handle.0.lock() {
-                Ok(mut viewport) => match result {
-                    Ok(connected) => *viewport = connected,
-                    Err(error) => {
-                        // Sin GPU la app sigue: el editor muestra el placeholder
-                        // y el resto de la GUI no se entera.
-                        eprintln!("[Hikaru] Vista 3D desactivada: {error}");
-                        let message = error.to_string();
-                        *viewport = WavetableViewport::unavailable();
-                        viewport.last_error = Some(message);
-                    }
-                },
-                Err(_) => eprintln!("[Hikaru] el lock del viewport 3D quedó envenenado"),
-            }
-
-            if let Some(ctx) = ctx {
-                ctx.request_repaint();
-            }
+            Self::finish_connect(&handle, result, ctx);
         });
+
+        #[cfg(target_arch = "wasm32")]
+        wasm_bindgen_futures::spawn_local(async move {
+            let result = WavetableViewport::connect().await;
+            Self::finish_connect(&handle, result, ctx);
+        });
+    }
+
+    fn finish_connect<E: std::fmt::Display>(
+        handle: &Self,
+        result: Result<WavetableViewport, E>,
+        ctx: Option<egui::Context>,
+    ) {
+        match handle.0.lock() {
+            Ok(mut viewport) => match result {
+                Ok(connected) => *viewport = connected,
+                Err(error) => {
+                    // Sin GPU la app sigue: el editor muestra el placeholder
+                    // y el resto de la GUI no se entera.
+                    eprintln!("[Hikaru] Vista 3D desactivada: {error}");
+                    let message = error.to_string();
+                    *viewport = WavetableViewport::unavailable();
+                    viewport.last_error = Some(message);
+                }
+            },
+            Err(_) => eprintln!("[Hikaru] el lock del viewport 3D quedó envenenado"),
+        }
+
+        if let Some(ctx) = ctx {
+            ctx.request_repaint();
+        }
     }
 
     /// Pide las tres imágenes del panel.

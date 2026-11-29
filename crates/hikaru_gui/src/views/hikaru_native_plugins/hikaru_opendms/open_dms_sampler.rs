@@ -55,7 +55,7 @@ pub fn render_sampler_ui(
 ) {
     ui.horizontal(|ui| {
         if ui.button("Load WAV").clicked() {
-            if let Some(path) = rfd::FileDialog::new()
+            if let Some(path) = crate::file_dialog::FileDialog::new()
                 .add_filter("Audio", &["wav", "mp3", "ogg", "flac"])
                 .pick_file()
             {

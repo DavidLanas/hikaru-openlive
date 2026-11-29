@@ -9,6 +9,7 @@
  */
 
 pub mod app;
+pub mod file_dialog;
 pub mod mcp_port_launcher;
 pub mod views;
 pub mod theme;
@@ -26,3 +27,6 @@ pub mod render;
 pub mod wav_io;
 
 pub use render::HikaruRenderer;
+
+#[cfg(target_arch = "wasm32")]
+pub mod web;

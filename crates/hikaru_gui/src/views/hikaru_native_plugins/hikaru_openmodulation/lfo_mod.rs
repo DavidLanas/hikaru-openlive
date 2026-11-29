@@ -2806,7 +2806,7 @@ pub fn render_preset_menu(ui: &mut egui::Ui, track_idx: usize, slot_idx: usize) 
 }
 
 pub fn save_openmodulation_preset(state: &LfoModState) {
-    if let Some(path) = rfd::FileDialog::new()
+    if let Some(path) = crate::file_dialog::FileDialog::new()
         .set_file_name("openlfo_mod.hdp")
         .add_filter(
             hikaru_project_file::HDP_FILE_FILTER,
@@ -2844,7 +2844,7 @@ pub fn save_openmodulation_preset(state: &LfoModState) {
 }
 
 pub fn load_openmodulation_preset() -> Option<LfoModState> {
-    if let Some(path) = rfd::FileDialog::new()
+    if let Some(path) = crate::file_dialog::FileDialog::new()
         .add_filter(
             hikaru_project_file::HDP_FILE_FILTER,
             &[hikaru_project_file::HDP_EXTENSION],

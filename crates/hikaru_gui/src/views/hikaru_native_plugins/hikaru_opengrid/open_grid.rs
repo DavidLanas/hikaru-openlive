@@ -303,7 +303,7 @@ pub fn save_opengrid_preset(grid: &HikaruOpenGrid) {
             .replace(' ', "_")
             .replace(|c: char| !c.is_alphanumeric() && c != '_', "")
     );
-    if let Some(path) = rfd::FileDialog::new()
+    if let Some(path) = crate::file_dialog::FileDialog::new()
         .set_file_name(&default_name)
         .add_filter(
             hikaru_project_file::HDP_FILE_FILTER,
@@ -341,7 +341,7 @@ pub fn save_opengrid_preset(grid: &HikaruOpenGrid) {
 }
 
 pub fn load_opengrid_preset(grid: &mut HikaruOpenGrid) {
-    if let Some(path) = rfd::FileDialog::new()
+    if let Some(path) = crate::file_dialog::FileDialog::new()
         .add_filter(
             hikaru_project_file::HDP_FILE_FILTER,
             &[hikaru_project_file::HDP_EXTENSION],

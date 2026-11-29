@@ -2,28 +2,31 @@
 // LGPLv3 (GNU Lesser General Public License v3)
 // Copyright (C) Hikaru Corporation - 2026
 
+#[cfg(not(target_arch = "wasm32"))]
 use alsa_sys::*;
+#[cfg(not(target_arch = "wasm32"))]
 use std::ptr;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub struct HikaruAlsaDriver {
     pcm_handle: *mut snd_pcm_t,
 }
 
-/*
+#[cfg(target_arch = "wasm32")]
+pub struct HikaruAlsaDriver;
 
-// Esto:
+#[cfg(target_arch = "wasm32")]
+impl HikaruAlsaDriver {
+    pub fn open_direct_device(_device_name: &str, _sample_rate: u32, _buffer_size: u32) -> Result<Self, String> {
+        Err("ALSA is not available on WebAssembly".to_string())
+    }
 
-#[derive(Debug, Clone, Copy)]
-pub struct MidiEvent {
-    pub frame_offset: usize, // En qué frame relativo al buffer actual ocurre
-    pub channel: u8,
-    pub note: u8,
-    pub velocity: u8,
-    pub is_note_on: bool,
+    pub fn write_samples(&self, _buffer: &[i16]) -> i64 {
+        0
+    }
 }
-    // Debería estár en el `lib.rs` del crate `hikaru_audio_engine`, no acá KJJ,
-*/
 
+#[cfg(not(target_arch = "wasm32"))]
 impl HikaruAlsaDriver {
     pub fn open_direct_device(device_name: &str, sample_rate: u32, buffer_size: u32) -> Result<Self, String> {
         let mut pcm_handle: *mut snd_pcm_t = ptr::null_mut();

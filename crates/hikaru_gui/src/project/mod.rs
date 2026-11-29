@@ -301,7 +301,7 @@ pub fn ask_save_path(mode: AppMode, current: Option<&Path>) -> Option<PathBuf> {
     let (label, exts) = filter_for(mode);
     let extension = extension_for(mode);
 
-    let mut dialog = rfd::FileDialog::new()
+    let mut dialog = crate::file_dialog::FileDialog::new()
         .set_title("Guardar proyecto Hikaru")
         .add_filter(label, exts);
     if let Some(current) = current {
@@ -319,7 +319,7 @@ pub fn ask_save_path(mode: AppMode, current: Option<&Path>) -> Option<PathBuf> {
 ///
 /// Ofrece proyectos nativos (`.oplf`, `.opsf`) y archivos abiertos `.dawproject`.
 pub fn ask_open_path(current: Option<&Path>) -> Option<PathBuf> {
-    let mut dialog = rfd::FileDialog::new()
+    let mut dialog = crate::file_dialog::FileDialog::new()
         .set_title("Abrir proyecto Hikaru")
         .add_filter(
             "Proyectos Hikaru / DAWproject / Bitwig (*.oplf, *.opsf, *.dawproject, *.bwproject, *.bwtemplate)",

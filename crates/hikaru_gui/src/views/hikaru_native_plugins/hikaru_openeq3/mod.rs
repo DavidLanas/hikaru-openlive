@@ -11,14 +11,17 @@ use egui::{
 };
 use hikaru_dsp::effects::{
     AnalyzerResolution, AnalyzerSpeed, EqPlusBandParams, EqPlusBandType, EqPlusParams, EqPlusRange,
-    EQ_PLUS_BAND_COUNT, EQ_PLUS_MAX_GAIN_DB, EQ_PLUS_MAX_OUT_GAIN_DB, EQ_PLUS_MAX_Q,
-    EQ_PLUS_MAX_SHIFT_ST, EQ_PLUS_MIN_GAIN_DB, EQ_PLUS_MIN_OUT_GAIN_DB, EQ_PLUS_MIN_Q,
-    EQ_PLUS_MIN_SHIFT_ST, EQ_PLUS_PARAM_COUNT,
+    EQ_PLUS_BAND_COUNT, EQ_PLUS_BAND_PARAM_FREQ, EQ_PLUS_BAND_PARAM_GAIN, EQ_PLUS_BAND_PARAM_Q,
+    EQ_PLUS_MAX_GAIN_DB, EQ_PLUS_MAX_OUT_GAIN_DB, EQ_PLUS_MAX_Q, EQ_PLUS_MAX_SHIFT_ST,
+    EQ_PLUS_MIN_GAIN_DB, EQ_PLUS_MIN_OUT_GAIN_DB, EQ_PLUS_MIN_Q, EQ_PLUS_MIN_SHIFT_ST,
+    EQ_PLUS_PARAMS_PER_BAND, EQ_PLUS_PARAM_COUNT, EQ_PLUS_PARAM_OUTPUT_GAIN,
+    EQ_PLUS_PARAM_SHIFT,
 };
 
 use crate::app::AppState;
 use crate::ui::bitwig_kit;
 use crate::ui::fonts;
+use crate::views::hikaru_native_plugins::hikaru_openmodulation as openmod;
 
 pub const OPEN_EQ_PLUS_CARD_WIDTH: f32 = 380.0;
 pub const OPEN_EQ_PLUS_WET_CARD_WIDTH: f32 = 340.0;
@@ -90,6 +93,7 @@ fn wet_state_map() -> &'static WetStateMap {
 pub fn clear_slot_state(track_idx: usize, slot_idx: usize) {
     state_map().lock().unwrap().remove(&(track_idx, slot_idx));
     loaded_set().lock().unwrap().remove(&(track_idx, slot_idx));
+    openmod::clear_slot_param_sent_cache(track_idx, slot_idx);
 }
 
 pub fn clear_wet_fx_state(track_idx: usize, parent_slot_idx: usize) {
@@ -348,24 +352,158 @@ fn format_freq(hz: f32) -> String {
     }
 }
 
-fn render_draggable_value(
+fn compute_effective_params(
+    params: &EqPlusParams,
+    mod_ctx: Option<(usize, usize)>,
+) -> (EqPlusParams, bool) {
+    let mut effective = params.clone();
+    let mut any_mod = false;
+    if let Some((tr_idx, sl_idx)) = mod_ctx {
+        for id in 0..EQ_PLUS_PARAM_COUNT as u32 {
+            if let Some(m) = openmod::get_external_param_modulation(tr_idx, sl_idx, id) {
+                if let Some(base) = params.get_normalized(id) {
+                    effective.set_normalized(id, (base + m.delta).clamp(0.0, 1.0));
+                    any_mod = true;
+                }
+            }
+        }
+    }
+    (effective, any_mod)
+}
+
+fn adjust_mod_route_drag_and_scroll(
+    ui: &egui::Ui,
+    resp: &egui::Response,
+    mod_src: openmod::ModSourceId,
+    slot_idx: usize,
+    param_id: u32,
+) -> f32 {
+    let mut route_amt = openmod::get_external_route_amount(mod_src, slot_idx, param_id);
+    let mut amt_changed = false;
+    if resp.double_clicked() {
+        route_amt = 0.0;
+        amt_changed = true;
+    } else if resp.dragged() {
+        let fine = ui.input(|i| i.modifiers.shift);
+        let sens = if fine { 0.0015 } else { 0.006 };
+        let delta = -resp.drag_delta().y * sens;
+        if delta.abs() > 0.0 {
+            route_amt = (route_amt + delta).clamp(-1.0, 1.0);
+            amt_changed = true;
+        }
+    }
+    let scroll_y = ui.input(|i| i.raw_scroll_delta.y);
+    if resp.hovered() && scroll_y.abs() > 0.0 {
+        let step = if scroll_y > 0.0 { 0.05 } else { -0.05 };
+        route_amt = (route_amt + step).clamp(-1.0, 1.0);
+        amt_changed = true;
+    }
+    if amt_changed {
+        openmod::set_external_route_amount(mod_src, slot_idx, param_id, route_amt);
+    }
+    route_amt
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_modulatable_value(
     ui: &mut egui::Ui,
     val: &mut f32,
-    text: String,
+    display_text: String,
+    base_text: String,
     color: Color32,
     width: f32,
+    mod_ctx: Option<(usize, usize)>,
+    param_id: u32,
+    param_label: &str,
     delta_fn: impl FnOnce(&mut f32, f32),
     reset_fn: impl FnOnce(&mut f32),
 ) -> bool {
     let (rect, resp) = ui.allocate_exact_size(vec2(width, 16.0), Sense::click_and_drag());
     let hovered = resp.hovered() || resp.dragged();
+
+    if let Some((tr_idx, sl_idx)) = mod_ctx {
+        if let Some(mod_src) = openmod::active_mapping_source_for_external(tr_idx, sl_idx) {
+            let route_amt = adjust_mod_route_drag_and_scroll(ui, &resp, mod_src, sl_idx, param_id);
+            let p = ui.painter();
+            let fill = if hovered {
+                Color32::from_rgba_unmultiplied(0x1C, 0x4E, 0x64, 235)
+            } else {
+                Color32::from_rgba_unmultiplied(0x14, 0x3A, 0x4A, 210)
+            };
+            let stroke_col = if hovered || route_amt.abs() > 0.004 {
+                openmod::MOD_ARROW_CYAN
+            } else {
+                Color32::from_rgba_unmultiplied(0x46, 0xC8, 0xF5, 160)
+            };
+            p.rect_filled(rect, CornerRadius::same(2), fill);
+            p.rect_stroke(
+                rect,
+                CornerRadius::same(2),
+                Stroke::new(1.0, stroke_col),
+                egui::StrokeKind::Inside,
+            );
+            if route_amt.abs() > 0.004 {
+                let cx = rect.center().x;
+                let half_w = (rect.width() - 4.0) * 0.5;
+                let x_to = (cx + route_amt * half_w).clamp(rect.min.x + 2.0, rect.max.x - 2.0);
+                p.line_segment(
+                    [pos2(cx, rect.max.y - 2.0), pos2(x_to, rect.max.y - 2.0)],
+                    Stroke::new(2.0, openmod::MOD_ARROW_CYAN),
+                );
+            }
+            p.text(
+                rect.center(),
+                Align2::CENTER_CENTER,
+                display_text,
+                fonts::regular(10.5),
+                Color32::WHITE,
+            );
+            if hovered {
+                ui.ctx().set_cursor_icon(CursorIcon::ResizeVertical);
+            }
+            let tip = if route_amt.abs() > 0.004 {
+                format!(
+                    "MOD → {param_label}: {:+.0}% (Drag up/down • Double-click to clear • Esc to finish)",
+                    route_amt * 100.0
+                )
+            } else {
+                format!("MOD → {param_label}: Drag up/down to modulate (Esc to finish)")
+            };
+            resp.on_hover_text(tip);
+            return false;
+        }
+    }
+
+    let active_mod = mod_ctx.and_then(|(tr, sl)| openmod::get_external_param_modulation(tr, sl, param_id));
+    let text_col = if hovered {
+        Color32::WHITE
+    } else if active_mod.is_some() {
+        openmod::MOD_ARROW_CYAN
+    } else {
+        color
+    };
+
     ui.painter().text(
         rect.center(),
         Align2::CENTER_CENTER,
-        text,
+        &display_text,
         fonts::regular(10.5),
-        if hovered { Color32::WHITE } else { color },
+        text_col,
     );
+    if let Some(m) = active_mod {
+        let p = ui.painter();
+        let cx = rect.center().x;
+        let half_w = (rect.width() - 4.0) * 0.5;
+        let x_to = (cx + m.delta * half_w).clamp(rect.min.x + 2.0, rect.max.x - 2.0);
+        p.line_segment(
+            [pos2(rect.min.x + 2.0, rect.max.y - 1.5), pos2(rect.max.x - 2.0, rect.max.y - 1.5)],
+            Stroke::new(1.0, Color32::from_rgba_unmultiplied(0x46, 0xC8, 0xF5, 70)),
+        );
+        p.line_segment(
+            [pos2(cx, rect.max.y - 1.5), pos2(x_to, rect.max.y - 1.5)],
+            Stroke::new(2.0, openmod::MOD_ARROW_CYAN),
+        );
+    }
     if hovered {
         ui.ctx().set_cursor_icon(CursorIcon::ResizeVertical);
     }
@@ -381,6 +519,12 @@ fn render_draggable_value(
         reset_fn(val);
         changed = true;
     }
+    if let Some(m) = active_mod {
+        resp.on_hover_text(format!(
+            "{param_label}: {display_text} (Base: {base_text}, Mod: {:+.1}%)",
+            m.delta * 100.0
+        ));
+    }
     changed
 }
 
@@ -389,6 +533,7 @@ fn render_eq_plus_surface(
     ui: &mut egui::Ui,
     state: &mut UiSlotState,
     engine_track_idx: Option<usize>,
+    mod_ctx: Option<(usize, usize)>,
     slot_idx: usize,
     id_salt: impl std::hash::Hash + Copy,
 ) -> bool {
@@ -397,6 +542,12 @@ fn render_eq_plus_surface(
 
     let mut changed = false;
     let params = &mut state.params;
+    let (effective_params, any_mod) = compute_effective_params(params, mod_ctx);
+    if any_mod {
+        ui.ctx().request_repaint();
+    }
+    let active_mod_src =
+        mod_ctx.and_then(|(tr, sl)| openmod::active_mapping_source_for_external(tr, sl));
 
     let panel_rect = full_rect.shrink(1.5);
     ui.painter().rect_filled(
@@ -428,13 +579,18 @@ fn render_eq_plus_surface(
 
     top_ui.label(egui::RichText::new("Shift").font(fonts::regular(10.0)).color(COL_LABEL));
     let mut shift_val = params.shift_st;
-    let shift_txt = format!("{:.2} st", shift_val);
-    if render_draggable_value(
+    let shift_eff_txt = format!("{:.2} st", effective_params.shift_st);
+    let shift_base_txt = format!("{:.2} st", shift_val);
+    if render_modulatable_value(
         &mut top_ui,
         &mut shift_val,
-        shift_txt,
+        shift_eff_txt,
+        shift_base_txt,
         BITWIG_ORANGE,
         50.0,
+        mod_ctx,
+        EQ_PLUS_PARAM_SHIFT,
+        "Shift",
         |v, d| {
             *v = (*v + d * 0.15).clamp(EQ_PLUS_MIN_SHIFT_ST, EQ_PLUS_MAX_SHIFT_ST);
         },
@@ -449,13 +605,18 @@ fn render_eq_plus_surface(
     top_ui.add_space(4.0);
     top_ui.label(egui::RichText::new("Gain").font(fonts::regular(10.0)).color(COL_LABEL));
     let mut out_val = params.output_gain_db;
-    let out_txt = format!("{:.1} dB", out_val);
-    if render_draggable_value(
+    let out_eff_txt = format!("{:.1} dB", effective_params.output_gain_db);
+    let out_base_txt = format!("{:.1} dB", out_val);
+    if render_modulatable_value(
         &mut top_ui,
         &mut out_val,
-        out_txt,
+        out_eff_txt,
+        out_base_txt,
         BITWIG_ORANGE,
         46.0,
+        mod_ctx,
+        EQ_PLUS_PARAM_OUTPUT_GAIN,
+        "Output Gain",
         |v, d| {
             *v = (*v + d * 0.15).clamp(EQ_PLUS_MIN_OUT_GAIN_DB, EQ_PLUS_MAX_OUT_GAIN_DB);
         },
@@ -635,20 +796,20 @@ fn render_eq_plus_surface(
         }
     }
 
-    // Relleno sutil de la banda seleccionada
+    // Relleno sutil de la banda seleccionada (usando parámetros efectivos modulados)
     let sel_idx = params.selected_band.min(EQ_PLUS_BAND_COUNT - 1);
     let sr_hz = 48_000.0_f64;
     let curve_steps = 110;
-    if params.bands[sel_idx].enabled && params.bands[sel_idx].band_type.is_active() {
-        let sel_col = freq_rainbow_color(params.bands[sel_idx].freq_hz);
+    if effective_params.bands[sel_idx].enabled && effective_params.bands[sel_idx].band_type.is_active() {
+        let sel_col = freq_rainbow_color(effective_params.bands[sel_idx].freq_hz);
         let fill_col = Color32::from_rgba_unmultiplied(sel_col.r(), sel_col.g(), sel_col.b(), 26);
         for i in 0..curve_steps {
             let t0 = i as f32 / curve_steps as f32;
             let t1 = (i + 1) as f32 / curve_steps as f32;
             let f0 = t_to_freq(t0) as f64;
             let f1 = t_to_freq(t1) as f64;
-            let d0 = params.band_magnitude_db(sel_idx, f0, sr_hz) as f32;
-            let d1 = params.band_magnitude_db(sel_idx, f1, sr_hz) as f32;
+            let d0 = effective_params.band_magnitude_db(sel_idx, f0, sr_hz) as f32;
+            let d1 = effective_params.band_magnitude_db(sel_idx, f1, sr_hz) as f32;
             let x0 = canvas_rect.min.x + t0 * canvas_rect.width();
             let x1 = canvas_rect.min.x + t1 * canvas_rect.width();
             let y0 = db_to_y(d0, canvas_rect, max_db);
@@ -661,14 +822,14 @@ fn render_eq_plus_surface(
         }
     }
 
-    // Curva total arcoíris
+    // Curva total arcoíris (usando parámetros efectivos modulados)
     for i in 0..curve_steps {
         let t0 = i as f32 / curve_steps as f32;
         let t1 = (i + 1) as f32 / curve_steps as f32;
         let f0 = t_to_freq(t0);
         let f1 = t_to_freq(t1);
-        let d0 = params.total_magnitude_db(f0 as f64, sr_hz) as f32;
-        let d1 = params.total_magnitude_db(f1 as f64, sr_hz) as f32;
+        let d0 = effective_params.total_magnitude_db(f0 as f64, sr_hz) as f32;
+        let d1 = effective_params.total_magnitude_db(f1 as f64, sr_hz) as f32;
         let x0 = canvas_rect.min.x + t0 * canvas_rect.width();
         let x1 = canvas_rect.min.x + t1 * canvas_rect.width();
         let y0 = db_to_y(d0, canvas_rect, max_db);
@@ -700,25 +861,49 @@ fn render_eq_plus_surface(
     // Nodos interactivos (1..=8)
     for b_idx in 0..EQ_PLUS_BAND_COUNT {
         let band = params.bands[b_idx];
+        let eff_band = effective_params.bands[b_idx];
         if !band.band_type.is_active() {
             continue;
         }
-        let bx = canvas_rect.min.x + freq_to_t(band.freq_hz) * canvas_rect.width();
-        let display_db = if band.band_type.uses_gain() {
+        let bx_base = canvas_rect.min.x + freq_to_t(band.freq_hz) * canvas_rect.width();
+        let display_db_base = if band.band_type.uses_gain() {
             band.gain_db
         } else {
             0.0
         };
-        let by = db_to_y(display_db, canvas_rect, max_db);
-        let node_pos = pos2(bx, by);
+        let by_base = db_to_y(display_db_base, canvas_rect, max_db);
+        let base_pos = pos2(bx_base, by_base);
+
+        let bx_eff = canvas_rect.min.x + freq_to_t(eff_band.freq_hz) * canvas_rect.width();
+        let display_db_eff = if eff_band.band_type.uses_gain() {
+            eff_band.gain_db
+        } else {
+            0.0
+        };
+        let by_eff = db_to_y(display_db_eff, canvas_rect, max_db);
+        let node_pos = pos2(bx_eff, by_eff);
         let is_sel = params.selected_band == b_idx;
 
         if is_sel {
             p.line_segment(
-                [pos2(bx, canvas_rect.min.y), pos2(bx, canvas_rect.max.y)],
+                [pos2(bx_eff, canvas_rect.min.y), pos2(bx_eff, canvas_rect.max.y)],
                 Stroke::new(1.0, Color32::from_rgba_unmultiplied(0xFF, 0xFF, 0xFF, 120)),
             );
         }
+
+        let freq_pid = b_idx as u32 * EQ_PLUS_PARAMS_PER_BAND + EQ_PLUS_BAND_PARAM_FREQ;
+        let gain_pid = b_idx as u32 * EQ_PLUS_PARAMS_PER_BAND + EQ_PLUS_BAND_PARAM_GAIN;
+        let q_pid = b_idx as u32 * EQ_PLUS_PARAMS_PER_BAND + EQ_PLUS_BAND_PARAM_Q;
+        let y_pid = if band.band_type.uses_gain() {
+            gain_pid
+        } else {
+            q_pid
+        };
+        let y_lbl = if band.band_type.uses_gain() {
+            "Gain"
+        } else {
+            "Q"
+        };
 
         let node_r = Rect::from_center_size(node_pos, vec2(18.0, 18.0));
         let node_resp = ui.interact(
@@ -726,63 +911,121 @@ fn render_eq_plus_surface(
             ui.id().with((id_salt, "band_node", b_idx)),
             Sense::click_and_drag(),
         );
-        if node_resp.hovered() || node_resp.dragged() {
-            ui.ctx().set_cursor_icon(CursorIcon::Grab);
-        }
-        if node_resp.clicked() || node_resp.drag_started() {
-            params.selected_band = b_idx;
-            changed = true;
-        }
-        if node_resp.dragged() {
-            if let Some(pointer) = ui.ctx().pointer_latest_pos() {
-                let t = ((pointer.x - canvas_rect.min.x) / canvas_rect.width()).clamp(0.0, 1.0);
-                params.bands[b_idx].freq_hz = t_to_freq(t);
-                if params.bands[b_idx].band_type.uses_gain() {
-                    params.bands[b_idx].gain_db = y_to_db(pointer.y, canvas_rect, max_db);
-                } else {
-                    let q_delta = -node_resp.drag_delta().y * 0.04;
-                    params.bands[b_idx].q = (params.bands[b_idx].q + q_delta).clamp(EQ_PLUS_MIN_Q, EQ_PLUS_MAX_Q);
+
+        let mut band_mod_active = false;
+        if let (Some((_, sl_idx)), Some(mod_src)) = (mod_ctx, active_mod_src) {
+            if node_resp.hovered() || node_resp.dragged() {
+                ui.ctx().set_cursor_icon(CursorIcon::Move);
+            }
+            if node_resp.clicked() || node_resp.drag_started() {
+                params.selected_band = b_idx;
+                changed = true;
+            }
+            let mut f_amt = openmod::get_external_route_amount(mod_src, sl_idx, freq_pid);
+            let mut y_amt = openmod::get_external_route_amount(mod_src, sl_idx, y_pid);
+            if node_resp.double_clicked() {
+                f_amt = 0.0;
+                y_amt = 0.0;
+                openmod::set_external_route_amount(mod_src, sl_idx, freq_pid, 0.0);
+                openmod::set_external_route_amount(mod_src, sl_idx, y_pid, 0.0);
+            } else if node_resp.dragged() {
+                let fine = ui.input(|i| i.modifiers.shift);
+                let sens = if fine { 0.0015 } else { 0.0055 };
+                let delta = node_resp.drag_delta();
+                if delta.x.abs() > 0.0 {
+                    f_amt = (f_amt + delta.x * sens).clamp(-1.0, 1.0);
+                    openmod::set_external_route_amount(mod_src, sl_idx, freq_pid, f_amt);
                 }
+                if delta.y.abs() > 0.0 {
+                    y_amt = (y_amt - delta.y * sens).clamp(-1.0, 1.0);
+                    openmod::set_external_route_amount(mod_src, sl_idx, y_pid, y_amt);
+                }
+            }
+            band_mod_active = f_amt.abs() > 0.004 || y_amt.abs() > 0.004;
+            node_resp.on_hover_text(format!(
+                "Band {} · Freq {:+.0}% · {y_lbl} {:+.0}% (Drag X/Y to modulate • Double-click to clear • Esc to finish)",
+                b_idx + 1,
+                f_amt * 100.0,
+                y_amt * 100.0
+            ));
+        } else {
+            if node_resp.hovered() || node_resp.dragged() {
+                ui.ctx().set_cursor_icon(CursorIcon::Grab);
+            }
+            if node_resp.clicked() || node_resp.drag_started() {
+                params.selected_band = b_idx;
                 changed = true;
             }
-        }
-        if node_resp.hovered() {
-            let scroll_y = ui.input(|i| i.raw_scroll_delta.y);
-            if scroll_y.abs() > 0.1 {
-                let factor = if scroll_y > 0.0 { 1.1 } else { 1.0 / 1.1 };
-                params.bands[b_idx].q = (params.bands[b_idx].q * factor).clamp(EQ_PLUS_MIN_Q, EQ_PLUS_MAX_Q);
-                changed = true;
+            if node_resp.dragged() {
+                if let Some(pointer) = ui.ctx().pointer_latest_pos() {
+                    let t = ((pointer.x - canvas_rect.min.x) / canvas_rect.width()).clamp(0.0, 1.0);
+                    params.bands[b_idx].freq_hz = t_to_freq(t);
+                    if params.bands[b_idx].band_type.uses_gain() {
+                        params.bands[b_idx].gain_db = y_to_db(pointer.y, canvas_rect, max_db);
+                    } else {
+                        let q_delta = -node_resp.drag_delta().y * 0.04;
+                        params.bands[b_idx].q = (params.bands[b_idx].q + q_delta).clamp(EQ_PLUS_MIN_Q, EQ_PLUS_MAX_Q);
+                    }
+                    changed = true;
+                }
             }
-        }
-        node_resp.context_menu(|ui| {
-            let mut en = params.bands[b_idx].enabled;
-            if ui.checkbox(&mut en, "Enabled").clicked() {
-                params.bands[b_idx].enabled = en;
-                changed = true;
-                ui.close_menu();
+            if node_resp.hovered() {
+                let scroll_y = ui.input(|i| i.raw_scroll_delta.y);
+                if scroll_y.abs() > 0.1 {
+                    let factor = if scroll_y > 0.0 { 1.1 } else { 1.0 / 1.1 };
+                    params.bands[b_idx].q = (params.bands[b_idx].q * factor).clamp(EQ_PLUS_MIN_Q, EQ_PLUS_MAX_Q);
+                    changed = true;
+                }
             }
-            if ui.button("Remove Band (Off)").clicked() {
-                params.bands[b_idx].band_type = EqPlusBandType::Off;
-                changed = true;
-                ui.close_menu();
-            }
-            ui.separator();
-            for t in EqPlusBandType::ALL {
-                if ui.selectable_label(params.bands[b_idx].band_type == t, t.label()).clicked() {
-                    params.bands[b_idx].band_type = t;
-                    params.bands[b_idx].enabled = true;
+            node_resp.context_menu(|ui| {
+                let mut en = params.bands[b_idx].enabled;
+                if ui.checkbox(&mut en, "Enabled").clicked() {
+                    params.bands[b_idx].enabled = en;
                     changed = true;
                     ui.close_menu();
                 }
+                if ui.button("Remove Band (Off)").clicked() {
+                    params.bands[b_idx].band_type = EqPlusBandType::Off;
+                    changed = true;
+                    ui.close_menu();
+                }
+                ui.separator();
+                for t in EqPlusBandType::ALL {
+                    if ui.selectable_label(params.bands[b_idx].band_type == t, t.label()).clicked() {
+                        params.bands[b_idx].band_type = t;
+                        params.bands[b_idx].enabled = true;
+                        changed = true;
+                        ui.close_menu();
+                    }
+                }
+            });
+            if let Some((tr_idx, sl_idx)) = mod_ctx {
+                band_mod_active = openmod::get_external_param_modulation(tr_idx, sl_idx, freq_pid).is_some()
+                    || openmod::get_external_param_modulation(tr_idx, sl_idx, gain_pid).is_some()
+                    || openmod::get_external_param_modulation(tr_idx, sl_idx, q_pid).is_some();
             }
-        });
+        }
 
-        let ring_col = if !band.enabled {
+        if base_pos.distance(node_pos) > 1.5 {
+            p.circle_stroke(
+                base_pos,
+                5.5,
+                Stroke::new(1.0, Color32::from_rgba_unmultiplied(0x46, 0xC8, 0xF5, 110)),
+            );
+            p.line_segment(
+                [base_pos, node_pos],
+                Stroke::new(1.0, Color32::from_rgba_unmultiplied(0x46, 0xC8, 0xF5, 140)),
+            );
+        }
+
+        let ring_col = if active_mod_src.is_some() || band_mod_active {
+            openmod::MOD_ARROW_CYAN
+        } else if !band.enabled {
             COL_MUTED
         } else if is_sel {
             Color32::WHITE
         } else {
-            freq_rainbow_color(band.freq_hz)
+            freq_rainbow_color(eff_band.freq_hz)
         };
         p.circle_filled(node_pos, 7.5, if is_sel { Color32::WHITE } else { Color32::from_rgb(0xE8, 0xEC, 0xF2) });
         p.circle_stroke(node_pos, 7.5, Stroke::new(1.5, ring_col));
@@ -913,15 +1156,22 @@ fn render_eq_plus_surface(
             });
 
         // Freq / Gain / Q readouts
-        let bcol = freq_rainbow_color(params.bands[sel].freq_hz);
+        let bcol = freq_rainbow_color(effective_params.bands[sel].freq_hz);
+        let sel_base_id = (sel as u32) * EQ_PLUS_PARAMS_PER_BAND;
+
         let mut f_val = params.bands[sel].freq_hz;
-        let f_txt = format_freq(f_val);
-        if render_draggable_value(
+        let f_eff_txt = format_freq(effective_params.bands[sel].freq_hz);
+        let f_base_txt = format_freq(f_val);
+        if render_modulatable_value(
             &mut bot_ui,
             &mut f_val,
-            f_txt,
+            f_eff_txt,
+            f_base_txt,
             bcol,
             54.0,
+            mod_ctx,
+            sel_base_id + EQ_PLUS_BAND_PARAM_FREQ,
+            &format!("Band {} Freq", sel + 1),
             |v, d| {
                 let norm = (EqPlusParams::freq_hz_to_norm(*v) + d * 0.004).clamp(0.0, 1.0);
                 *v = EqPlusParams::norm_to_freq_hz(norm);
@@ -935,13 +1185,18 @@ fn render_eq_plus_surface(
         }
 
         let mut g_val = params.bands[sel].gain_db;
-        let g_txt = format!("{:+.1} dB", g_val);
-        if render_draggable_value(
+        let g_eff_txt = format!("{:+.1} dB", effective_params.bands[sel].gain_db);
+        let g_base_txt = format!("{:+.1} dB", g_val);
+        if render_modulatable_value(
             &mut bot_ui,
             &mut g_val,
-            g_txt,
+            g_eff_txt,
+            g_base_txt,
             bcol,
             46.0,
+            mod_ctx,
+            sel_base_id + EQ_PLUS_BAND_PARAM_GAIN,
+            &format!("Band {} Gain", sel + 1),
             |v, d| {
                 *v = (*v + d * 0.15).clamp(EQ_PLUS_MIN_GAIN_DB, EQ_PLUS_MAX_GAIN_DB);
             },
@@ -954,13 +1209,18 @@ fn render_eq_plus_surface(
         }
 
         let mut q_val = params.bands[sel].q;
-        let q_txt = format!("{:.2}", q_val);
-        if render_draggable_value(
+        let q_eff_txt = format!("{:.2}", effective_params.bands[sel].q);
+        let q_base_txt = format!("{:.2}", q_val);
+        if render_modulatable_value(
             &mut bot_ui,
             &mut q_val,
-            q_txt,
+            q_eff_txt,
+            q_base_txt,
             bcol,
             34.0,
+            mod_ctx,
+            sel_base_id + EQ_PLUS_BAND_PARAM_Q,
+            &format!("Band {} Q", sel + 1),
             |v, d| {
                 let norm = (EqPlusParams::q_to_norm(*v) + d * 0.005).clamp(0.0, 1.0);
                 *v = EqPlusParams::norm_to_q(norm);
@@ -1002,6 +1262,7 @@ pub fn render_module(ui: &mut egui::Ui, app: &mut AppState, track_idx: usize, sl
         ui,
         &mut st,
         engine_track_idx,
+        Some((track_idx, slot_idx)),
         slot_idx,
         ("eqp_slot", track_idx, slot_idx),
     );
@@ -1012,6 +1273,14 @@ pub fn render_module(ui: &mut egui::Ui, app: &mut AppState, track_idx: usize, sl
         }
         app.project_dirty = true;
     }
+    openmod::sync_slot_params_to_engine(
+        ui,
+        app,
+        track_idx,
+        slot_idx,
+        EQ_PLUS_PARAM_COUNT as u32,
+        |id| st.params.get_normalized(id),
+    );
 }
 
 pub fn render_wet_fx_module(
@@ -1029,6 +1298,7 @@ pub fn render_wet_fx_module(
     let changed = render_eq_plus_surface(
         ui,
         &mut st,
+        None,
         None,
         wet_idx,
         ("eqp_wet", track_idx, parent_slot_idx, wet_idx),

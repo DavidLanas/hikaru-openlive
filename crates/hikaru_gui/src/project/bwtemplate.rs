@@ -229,7 +229,7 @@ pub fn new_from_template(state: &mut AppState, path: &Path) -> Result<(), Projec
 
 /// Diálogo para elegir una plantilla `.bwtemplate`. `None` si el usuario cancela.
 pub fn ask_template_path(current: Option<&Path>) -> Option<PathBuf> {
-    let mut dialog = rfd::FileDialog::new()
+    let mut dialog = crate::file_dialog::FileDialog::new()
         .set_title("Nuevo proyecto desde plantilla (.bwtemplate)")
         .add_filter(FILE_FILTER, &[EXTENSION]);
     if let Some(current) = current.and_then(|p| p.parent()) {
