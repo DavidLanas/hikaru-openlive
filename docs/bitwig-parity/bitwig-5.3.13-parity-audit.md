@@ -141,7 +141,7 @@ implementadas o parciales incluyen `evidence` con la ruta del código.
 
 | Área | Features | Done | In progress | Planned | Bugs |
 |---|---:|---:|---:|---:|---:|
-| Clip Launcher | 25 | 21 | 0 | 4 | 0 |
+| Clip Launcher | 25 | 25 | 0 | 0 | 0 |
 | Arranger | 26 | 16 | 2 | 8 | 0 |
 | Transport & Sync | 17 | 12 | 1 | 4 | 0 |
 | Group Tracks & Routing | 22 | 15 | 1 | 6 | 0 |
@@ -171,9 +171,9 @@ implementadas o parciales incluyen `evidence` con la ruta del código.
 | .wt | 3 | 3 | 0 | 0 | 0 |
 | .nitro / .nitrobin | 3 | 0 | 0 | 3 | 0 |
 | .nitro | 3 | 3 | 0 | 0 | 0 |
-| **Total** | **725** | **376** | **15** | **334** | **1** |
+| **Total** | **725** | **380** | **15** | **330** | **1** |
 
-Paridad global: **376 / 725 = 52 %**.
+Paridad global: **380 / 725 = 52 %**.
 
 ### Bugs abiertos
 

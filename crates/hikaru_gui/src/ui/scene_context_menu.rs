@@ -62,6 +62,7 @@ pub const SCENE_PALETTE: [[u32; 9]; 3] = [
 pub enum SceneMenuAction {
     SetColor(Color32),
     Rename,
+    CaptureToArranger,
     Cut,
     Copy,
     Paste,
@@ -93,7 +94,7 @@ pub fn show(
     let grid_h = 3.0 * SWATCH_H + 2.0 * SWATCH_GAP;
     let tray_w = grid_w + TRAY_PAD * 2.0 + TRAY_ARROW_W;
     let tray_h = grid_h + TRAY_PAD * 2.0;
-    let total_h = PAD_TOP + tray_h + SEP_H + ICON_ROW_H + SEP_H + TEXT_ROW_H + PAD_BOTTOM;
+    let total_h = PAD_TOP + tray_h + SEP_H + ICON_ROW_H + SEP_H + TEXT_ROW_H * 2.0 + PAD_BOTTOM;
 
     let screen = ctx.screen_rect();
     let origin = pos2(
@@ -277,6 +278,25 @@ pub fn show(
             );
             if rename_resp.clicked() {
                 action = Some(SceneMenuAction::Rename);
+                should_close = true;
+            }
+            y += TEXT_ROW_H;
+
+            let cap_rect = Rect::from_min_size(pos2(x0, y), vec2(inner_w, TEXT_ROW_H));
+            let cap_resp = ui.interact(cap_rect, key.with("scene_capture"), Sense::click());
+            let cap_hot = cap_resp.hovered();
+            if cap_hot {
+                p.rect_filled(cap_rect, 2.0, ROW_HOVER);
+            }
+            p.text(
+                pos2(cap_rect.min.x + 8.0, cap_rect.center().y),
+                Align2::LEFT_CENTER,
+                "Capture to Arranger",
+                fonts::semibold(10.5),
+                if cap_hot { TXT_ON_HOVER } else { TXT },
+            );
+            if cap_resp.clicked() {
+                action = Some(SceneMenuAction::CaptureToArranger);
                 should_close = true;
             }
 

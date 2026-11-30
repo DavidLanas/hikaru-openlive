@@ -95,6 +95,17 @@ impl QuantizationEngine {
         scene_override.unwrap_or(global)
     }
 
+    /// Resuelve la rejilla efectiva de un clip individual:
+    /// override del clip > override de escena > cuantización global.
+    #[inline]
+    pub fn resolve_clip_grid(
+        global: QuantizationGrid,
+        scene_override: Option<QuantizationGrid>,
+        clip_override: Option<QuantizationGrid>,
+    ) -> QuantizationGrid {
+        clip_override.or(scene_override).unwrap_or(global)
+    }
+
     /// Calcula cuántos samples faltan para el próximo "golpe" de la rejilla.
     pub fn samples_until_next_sync(
         current_pos: &TransportPosition,

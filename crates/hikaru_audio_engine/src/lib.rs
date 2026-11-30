@@ -16,7 +16,9 @@ use hikaru_dsp::synth::open_poly::{OpenPolyDspParams, OpenPolyVoicePool, OpenPol
 use hikaru_dsp::synth::sampler::{SamplerDspParams, SamplerSampleData, SamplerVoicePool};
 use hikaru_dsp::synth::wavetable::WavetableOscillator;
 use hikaru_sequencer::TrackMatrix;
-pub use hikaru_sequencer::{ClipLaunchMode, QuantizationEngine, QuantizationGrid};
+pub use hikaru_sequencer::{
+    ClipLaunchMode, FollowAction, FollowActionType, QuantizationEngine, QuantizationGrid,
+};
 use hikaru_transport::{TransportPlaybackState, TransportPosition};
 use hikaru_plugin_host::{PluginDescriptor, PluginFormat, PluginInstance};
 
@@ -44,6 +46,8 @@ pub struct MidiClipInstance {
     /// siempre legato; `Some(false)` = siempre reinicia en 0).
     pub legato_launch: Option<bool>,
     pub launch_mode: ClipLaunchMode,
+    pub launch_quantization: Option<QuantizationGrid>,
+    pub follow_action: FollowAction,
     pub active_notes: [bool; 128],
 }
 
@@ -64,6 +68,8 @@ impl Default for MidiClipInstance {
             is_matrix_clip: true,
             legato_launch: None,
             launch_mode: ClipLaunchMode::Trigger,
+            launch_quantization: None,
+            follow_action: FollowAction::default(),
             active_notes: [false; 128],
         }
     }
@@ -88,6 +94,8 @@ impl MidiClipInstance {
             is_matrix_clip: true,
             legato_launch: None,
             launch_mode: ClipLaunchMode::Trigger,
+            launch_quantization: None,
+            follow_action: FollowAction::default(),
             active_notes: [false; 128],
         }
     }
@@ -980,6 +988,10 @@ pub struct AudioClipInstance {
     /// `Some(true)` = hereda fase en pad y escena, `Some(false)` = reinicia en 0).
     pub legato_launch: Option<bool>,
     pub launch_mode: ClipLaunchMode,
+    /// Override opcional de cuantización de lanzamiento para este clip.
+    pub launch_quantization: Option<QuantizationGrid>,
+    /// Acción automática al finalizar el ciclo/duración del clip.
+    pub follow_action: FollowAction,
     /// Ganancia lineal del clip (`0.0..=2.0`, default `1.0` = 0 dB).
     pub gain: f32,
     pub prev_frame: usize,
@@ -2056,6 +2068,15 @@ pub struct PendingTrackStop {
     pub grid: QuantizationGrid,
 }
 
+/// Lanzamiento cuantizado de un clip individual en el motor de audio.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PendingClipLaunch {
+    pub track_index: usize,
+    pub scene_index: usize,
+    pub target_sample: u64,
+    pub grid: QuantizationGrid,
+}
+
 pub struct AudioEngine<'a> {
     pub transport: TransportPosition,
     pub mode: EngineMode,
@@ -2073,6 +2094,16 @@ pub struct AudioEngine<'a> {
     pub pending_track_stops: Vec<PendingTrackStop>,
     /// Máscara de bits (1 << track_index) de pistas con stop cuantizado pendiente.
     pub pending_stop_tracks_mask: Arc<AtomicU32>,
+    /// Lanzamientos cuantizados de clips individuales pendientes.
+    pub pending_clip_launches: Vec<PendingClipLaunch>,
+    /// Máscara de bits (1 << track_index) de pistas en modo Take-over (Clip Launcher activo).
+    pub track_takeover_mask: Arc<AtomicU32>,
+    /// Escena actualmente grabando por pista (`None` si no graba).
+    pub recording_slots: [Option<usize>; 16],
+    /// Notas MIDI acumuladas durante grabación en slot por pista.
+    pub recorded_midi_notes: [Vec<MidiNoteInstance>; 16],
+    /// Frame absoluto de inicio de grabación por pista.
+    pub recording_start_abs: [u64; 16],
     pub main_filter: StateVariableFilter,
     pub oscillator: WavetableOscillator<'a>,
     pub sample_rate: f32,
@@ -2292,6 +2323,11 @@ impl<'a> AudioEngine<'a> {
             pending_scene_index_atomic: Arc::new(AtomicI32::new(-1)),
             pending_track_stops: Vec::new(),
             pending_stop_tracks_mask: Arc::new(AtomicU32::new(0)),
+            pending_clip_launches: Vec::new(),
+            track_takeover_mask: Arc::new(AtomicU32::new(0)),
+            recording_slots: [None; 16],
+            recorded_midi_notes: std::array::from_fn(|_| Vec::new()),
+            recording_start_abs: [0; 16],
             main_filter: filter,
             oscillator: WavetableOscillator::new(wavetable, sr),
             sample_rate: sr.get(),
@@ -3463,6 +3499,8 @@ impl<'a> AudioEngine<'a> {
             is_matrix_clip,
             legato_launch: None,
             launch_mode: ClipLaunchMode::Trigger,
+            launch_quantization: None,
+            follow_action: FollowAction::default(),
             gain: 1.0,
             prev_frame: usize::MAX,
             xfade_remaining: 0,
@@ -3741,6 +3779,239 @@ impl<'a> AudioEngine<'a> {
         let _ = self.matrix.set_clip_gain(track_index, scene_index, clamped);
     }
 
+    pub fn refresh_takeover_mask(&self) {
+        let mut mask = 0u32;
+        for ti in 0..16 {
+            if self.matrix.is_track_takeover(ti) {
+                mask |= 1u32 << ti;
+            }
+        }
+        self.track_takeover_mask.store(mask, Ordering::Relaxed);
+    }
+
+    pub fn is_track_takeover(&self, track_index: usize) -> bool {
+        self.matrix.is_track_takeover(track_index)
+    }
+
+    /// Configura el override opcional de cuantización de lanzamiento para un clip individual.
+    pub fn set_clip_launch_quantization(
+        &mut self,
+        track_index: usize,
+        scene_index: usize,
+        grid: Option<QuantizationGrid>,
+    ) {
+        for clip in self.clips.iter_mut() {
+            if clip.track_index == track_index && clip.scene_index == scene_index {
+                clip.launch_quantization = grid;
+            }
+        }
+        for clip in self.midi_clips.iter_mut() {
+            if clip.track_index == track_index && clip.scene_index == scene_index {
+                clip.launch_quantization = grid;
+            }
+        }
+        let _ = self
+            .matrix
+            .set_clip_launch_quantization(track_index, scene_index, grid);
+    }
+
+    /// Resuelve la cuantización efectiva de un clip:
+    /// override del clip > override de escena > cuantización global.
+    pub fn effective_clip_quantization(&self, track_index: usize, scene_index: usize) -> QuantizationGrid {
+        let clip_override = self
+            .clips
+            .iter()
+            .find(|c| c.track_index == track_index && c.scene_index == scene_index)
+            .and_then(|c| c.launch_quantization)
+            .or_else(|| {
+                self.midi_clips
+                    .iter()
+                    .find(|c| c.track_index == track_index && c.scene_index == scene_index)
+                    .and_then(|c| c.launch_quantization)
+            });
+        let scene_override = self
+            .scene_quantization_overrides
+            .get(scene_index)
+            .copied()
+            .flatten();
+        QuantizationEngine::resolve_clip_grid(
+            self.global_launch_quantization,
+            scene_override,
+            clip_override,
+        )
+    }
+
+    /// Configura la Follow Action de un clip individual.
+    pub fn set_clip_follow_action(
+        &mut self,
+        track_index: usize,
+        scene_index: usize,
+        follow_action: FollowAction,
+    ) {
+        for clip in self.clips.iter_mut() {
+            if clip.track_index == track_index && clip.scene_index == scene_index {
+                clip.follow_action = follow_action;
+            }
+        }
+        for clip in self.midi_clips.iter_mut() {
+            if clip.track_index == track_index && clip.scene_index == scene_index {
+                clip.follow_action = follow_action;
+            }
+        }
+        let _ = self
+            .matrix
+            .set_clip_follow_action(track_index, scene_index, follow_action);
+    }
+
+    /// Detiene el Clip Launcher de la pista y devuelve el control al Arranger ("Back to Arrangement").
+    pub fn return_track_to_arrangement(&mut self, track_index: usize) {
+        self.pending_clip_launches
+            .retain(|p| p.track_index != track_index);
+        self.execute_stop_track(track_index);
+        self.matrix.return_to_arrangement(track_index);
+        self.refresh_takeover_mask();
+    }
+
+    /// Devuelve todas las pistas al Arranger ("Back to Arrangement" global).
+    pub fn return_all_to_arrangement(&mut self) {
+        self.pending_clip_launches.clear();
+        for ti in 0..16 {
+            self.execute_stop_track(ti);
+        }
+        self.matrix.return_all_to_arrangement();
+        self.refresh_takeover_mask();
+    }
+
+    /// Inicia la grabación de un clip en `(track_index, scene_index)`.
+    pub fn start_slot_recording(&mut self, track_index: usize, scene_index: usize) {
+        if track_index >= 16 {
+            return;
+        }
+        self.execute_stop_track(track_index);
+        self.recording_slots[track_index] = Some(scene_index);
+        self.recorded_midi_notes[track_index].clear();
+        self.recording_start_abs[track_index] = self.absolute_frame;
+        self.matrix.start_slot_recording(track_index, scene_index);
+        self.refresh_takeover_mask();
+    }
+
+    /// Registra una nota MIDI en el slot que esté grabando en `track_index`.
+    pub fn record_midi_note_into_slot(&mut self, track_index: usize, note: MidiNoteInstance) {
+        if track_index < 16 && self.recording_slots[track_index].is_some() {
+            self.recorded_midi_notes[track_index].push(note);
+        }
+    }
+
+    /// Finaliza la grabación en el slot de `track_index` y opcionalmente dispara
+    /// el clip resultante de inmediato (`launch_after = true`).
+    pub fn stop_slot_recording(&mut self, track_index: usize, launch_after: bool) -> Option<usize> {
+        if track_index >= 16 {
+            return None;
+        }
+        let scene_index = self.recording_slots[track_index].take()?;
+        let notes = std::mem::take(&mut self.recorded_midi_notes[track_index]);
+        self.matrix.stop_slot_recording(track_index, launch_after);
+
+        let now = self.transport.sample_count;
+        let now_abs = self.absolute_frame;
+        if let Some(existing) = self
+            .midi_clips
+            .iter_mut()
+            .find(|c| c.track_index == track_index && c.scene_index == scene_index)
+        {
+            if !notes.is_empty() {
+                existing.notes = notes;
+            }
+            existing.is_playing = launch_after;
+            existing.start_frame = now;
+            existing.start_absolute = now_abs;
+        } else {
+            let mut new_clip = MidiClipInstance::new(track_index, scene_index, notes);
+            new_clip.is_playing = launch_after;
+            new_clip.start_frame = now;
+            new_clip.start_absolute = now_abs;
+            self.midi_clips.push(new_clip);
+        }
+        Some(scene_index)
+    }
+
+    /// Evalúa las Follow Actions de todos los clips activos de la Session Matrix.
+    pub fn evaluate_follow_actions(&mut self, frame_end_abs: u64) {
+        let bpm = self.transport.bpm.max(20.0);
+        let sr = self.sample_rate.max(1.0) as f64;
+        let samples_per_beat = (60.0 / bpm) * sr;
+        let ppqn = self.transport.ppqn().max(1) as f64;
+
+        let mut triggers: Vec<(usize, usize, FollowActionType, u64)> = Vec::new();
+        for clip in self.clips.iter() {
+            if clip.is_matrix_clip && clip.is_playing && clip.follow_action.is_active() {
+                let target_samples = if clip.follow_action.after_beats > 0.0 {
+                    (clip.follow_action.after_beats * samples_per_beat).round().max(1.0) as u64
+                } else {
+                    clip.natural_frames().max(1)
+                };
+                if frame_end_abs >= clip.start_absolute.saturating_add(target_samples) {
+                    triggers.push((
+                        clip.track_index,
+                        clip.scene_index,
+                        clip.follow_action.action,
+                        clip.start_absolute.saturating_add(target_samples),
+                    ));
+                }
+            }
+        }
+        for clip in self.midi_clips.iter() {
+            if clip.is_matrix_clip && clip.is_playing && clip.follow_action.is_active() {
+                let target_samples = if clip.follow_action.after_beats > 0.0 {
+                    (clip.follow_action.after_beats * samples_per_beat).round().max(1.0) as u64
+                } else {
+                    let beats = (clip.duration_ticks as f64 / ppqn).max(1.0);
+                    (beats * samples_per_beat).round().max(1.0) as u64
+                };
+                if frame_end_abs >= clip.start_absolute.saturating_add(target_samples) {
+                    triggers.push((
+                        clip.track_index,
+                        clip.scene_index,
+                        clip.follow_action.action,
+                        clip.start_absolute.saturating_add(target_samples),
+                    ));
+                }
+            }
+        }
+
+        if triggers.is_empty() {
+            return;
+        }
+
+        let now = self.transport.sample_count;
+        for (ti, si, action, seed) in triggers {
+            let mut populated: Vec<usize> = self
+                .clips
+                .iter()
+                .filter(|c| c.is_matrix_clip && c.track_index == ti)
+                .map(|c| c.scene_index)
+                .chain(
+                    self.midi_clips
+                        .iter()
+                        .filter(|c| c.is_matrix_clip && c.track_index == ti)
+                        .map(|c| c.scene_index),
+                )
+                .collect();
+            populated.sort_unstable();
+            populated.dedup();
+            if let Some(target) = TrackMatrix::resolve_follow_action_target(action, si, &populated, seed) {
+                match target {
+                    Some(next_scene) => {
+                        self.execute_clip_launch(ti, next_scene, now, seed);
+                    }
+                    None => {
+                        self.execute_stop_track(ti);
+                    }
+                }
+            }
+        }
+    }
+
     /// Libera (detiene) un clip en modo `Gate` al soltar el pad/botón.
     pub fn release_clip(&mut self, track_index: usize, scene_index: usize) {
         for clip in self.clips.iter_mut() {
@@ -3961,8 +4232,43 @@ impl<'a> AudioEngine<'a> {
     /// - Sin nada sonando: arranca desde cero como antes (`now`).
     pub fn trigger_clip(&mut self, track_index: usize, scene_index: usize) {
         self.cancel_pending_track_stop(track_index);
+        let grid = self.effective_clip_quantization(track_index, scene_index);
+        if grid != QuantizationGrid::None
+            && self.transport.playback_state == TransportPlaybackState::Playing
+        {
+            let wait = QuantizationEngine::samples_until_next_sync(
+                &self.transport,
+                grid,
+                self.sample_rate as f64,
+            );
+            if wait > 0 {
+                let target_sample = self.transport.sample_count.saturating_add(wait);
+                self.pending_clip_launches
+                    .retain(|p| p.track_index != track_index);
+                self.pending_clip_launches.push(PendingClipLaunch {
+                    track_index,
+                    scene_index,
+                    target_sample,
+                    grid,
+                });
+                return;
+            }
+        }
         let now = self.transport.sample_count;
         let now_abs = self.absolute_frame;
+        self.execute_clip_launch(track_index, scene_index, now, now_abs);
+    }
+
+    fn execute_clip_launch(
+        &mut self,
+        track_index: usize,
+        scene_index: usize,
+        now: u64,
+        now_abs: u64,
+    ) {
+        self.cancel_pending_track_stop(track_index);
+        self.pending_clip_launches
+            .retain(|p| p.track_index != track_index);
         let target_audio_playing = self
             .clips
             .iter()
@@ -4049,6 +4355,15 @@ impl<'a> AudioEngine<'a> {
                     }
                 }
             }
+        }
+        if self.clips.iter().any(|c| c.track_index == track_index && c.is_playing)
+            || self
+                .midi_clips
+                .iter()
+                .any(|c| c.track_index == track_index && c.is_playing)
+        {
+            self.matrix.set_track_takeover(track_index, true);
+            self.refresh_takeover_mask();
         }
     }
 
@@ -4200,6 +4515,10 @@ impl<'a> AudioEngine<'a> {
             std::collections::HashMap::new();
         for &ti in &tracks_with_clip {
             track_legato_refs.insert(ti, self.legato_reference(Some(ti)));
+            self.matrix.set_track_takeover(ti, true);
+        }
+        if !tracks_with_clip.is_empty() {
+            self.refresh_takeover_mask();
         }
 
         for clip in self.clips.iter_mut() {
@@ -4827,6 +5146,42 @@ impl<'a> AudioEngine<'a> {
                         self.refresh_pending_stop_mask();
                     }
                 }
+                if !self.pending_clip_launches.is_empty() {
+                    let frame_start = self.transport.sample_count;
+                    let frame_end = frame_start.saturating_add(buffer_frames);
+                    let mut due_clips = Vec::new();
+                    let mut remaining = Vec::with_capacity(self.pending_clip_launches.len());
+                    for pending in self.pending_clip_launches.drain(..) {
+                        let loop_wraps_before_target = self.transport.has_valid_loop()
+                            && frame_start < self.transport.loop_end_samples
+                            && frame_end >= self.transport.loop_end_samples
+                            && pending.target_sample >= self.transport.loop_end_samples;
+                        if pending.target_sample < frame_end || loop_wraps_before_target {
+                            let fire_sample =
+                                if loop_wraps_before_target && pending.target_sample >= frame_end {
+                                    self.transport.loop_end_samples
+                                } else {
+                                    pending.target_sample
+                                };
+                            let offset = fire_sample.saturating_sub(frame_start);
+                            let fire_abs = self.absolute_frame.saturating_add(offset);
+                            due_clips.push((
+                                pending.track_index,
+                                pending.scene_index,
+                                fire_sample,
+                                fire_abs,
+                            ));
+                        } else {
+                            remaining.push(pending);
+                        }
+                    }
+                    self.pending_clip_launches = remaining;
+                    for (ti, si, fire_sample, fire_abs) in due_clips {
+                        self.execute_clip_launch(ti, si, fire_sample, fire_abs);
+                    }
+                }
+                let frame_end_abs = self.absolute_frame.saturating_add(buffer_frames);
+                self.evaluate_follow_actions(frame_end_abs);
             }
         }
 
@@ -7459,5 +7814,68 @@ mod tests {
         assert_eq!(notes[0].1, 60);
         let peak = out.iter().map(|s| s.abs()).fold(0.0f32, f32::max);
         assert!(peak > 0.2, "El synth externo debe sonar con MIDI virtual (peak={peak})");
+    }
+
+    #[test]
+    fn clip_launcher_takeover_follow_actions_and_slot_recording() {
+        let mut engine = test_engine();
+        engine.set_mode(EngineMode::OpenLive);
+        engine.transport.set_bpm(120.0);
+        engine.add_clip(1, 0, 0, vec![0.5f32; 44100 * 2], 0.0, 0.0, 0.0, 2, true);
+        engine.add_clip(2, 0, 1, vec![0.5f32; 44100 * 2], 0.0, 0.0, 0.0, 2, true);
+
+        // 1. Per-clip launch quantization override
+        engine.set_global_launch_quantization(QuantizationGrid::Bar);
+        engine.set_clip_launch_quantization(0, 0, Some(QuantizationGrid::Sixteenth));
+        assert_eq!(engine.effective_clip_quantization(0, 0), QuantizationGrid::Sixteenth);
+        assert_eq!(engine.effective_clip_quantization(0, 1), QuantizationGrid::Bar);
+
+        // 2. Follow action: after 1 beat (0.5s @ 120 BPM = 22050 frames), Next -> scene 1
+        engine.set_clip_launch_quantization(0, 0, Some(QuantizationGrid::None));
+        engine.set_clip_follow_action(
+            0,
+            0,
+            FollowAction {
+                action: FollowActionType::Next,
+                after_beats: 1.0,
+            },
+        );
+        engine.trigger_clip(0, 0);
+        assert!(engine.is_track_takeover(0));
+        assert!(engine.clips[0].is_playing);
+        assert!(!engine.clips[1].is_playing);
+
+        engine.play();
+        let wait_frames = (0.5 * engine.sample_rate as f64).ceil() as u64 + 512;
+        run_frames(&mut engine, wait_frames);
+        assert!(!engine.clips[0].is_playing, "clip 0 debe detenerse tras Follow Action Next");
+        assert!(engine.clips[1].is_playing, "clip 1 debe arrancar tras Follow Action Next");
+
+        // 3. Back to Arrangement clears takeover
+        engine.return_track_to_arrangement(0);
+        assert!(!engine.is_track_takeover(0));
+        assert!(!engine.clips[1].is_playing);
+
+        // 4. Slot recording on track 1, scene 0
+        engine.start_slot_recording(1, 0);
+        assert_eq!(engine.recording_slots[1], Some(0));
+        engine.record_midi_note_into_slot(
+            1,
+            MidiNoteInstance {
+                start_tick: 0,
+                duration_ticks: 480,
+                pitch: 60,
+                velocity: 100,
+                ..Default::default()
+            },
+        );
+        assert_eq!(engine.stop_slot_recording(1, true), Some(0));
+        let rec_clip = engine
+            .midi_clips
+            .iter()
+            .find(|c| c.track_index == 1 && c.scene_index == 0)
+            .expect("debe crearse MidiClipInstance grabado");
+        assert!(rec_clip.is_playing);
+        assert_eq!(rec_clip.notes.len(), 1);
     }
 }

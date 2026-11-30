@@ -1,6 +1,8 @@
 // crates/hikaru_sequencer/src/clip.rs
 
 use std::sync::atomic::{AtomicU8, Ordering};
+
+use crate::quantizer::QuantizationGrid;
 use hikaru_core::MidiNoteInstance;
 
 /// Estados posibles de un clip en la matriz.
@@ -12,6 +14,7 @@ pub enum ClipState {
     Queued = 1,   // Esperando al próximo pulso de cuantización
     Playing = 2,
     Stopping = 3, // Seguirá sonando hasta el final del ciclo de cuantización
+    Recording = 4,
 }
 
 impl From<u8> for ClipState {
@@ -20,6 +23,7 @@ impl From<u8> for ClipState {
             1 => ClipState::Queued,
             2 => ClipState::Playing,
             3 => ClipState::Stopping,
+            4 => ClipState::Recording,
             _ => ClipState::Stopped,
         }
     }
@@ -90,6 +94,101 @@ impl ClipLaunchMode {
             "toggle" => Some(ClipLaunchMode::Toggle),
             _ => None,
         }
+    }
+}
+
+/// Acción automática al finalizar el ciclo/duración de un clip (Bitwig Follow Actions).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FollowActionType {
+    #[default]
+    None,
+    Stop,
+    PlayAgain,
+    Next,
+    Previous,
+    First,
+    Last,
+    Random,
+    Other,
+}
+
+impl FollowActionType {
+    pub const ALL: [FollowActionType; 9] = [
+        FollowActionType::None,
+        FollowActionType::Stop,
+        FollowActionType::PlayAgain,
+        FollowActionType::Next,
+        FollowActionType::Previous,
+        FollowActionType::First,
+        FollowActionType::Last,
+        FollowActionType::Random,
+        FollowActionType::Other,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            FollowActionType::None => "None",
+            FollowActionType::Stop => "Stop",
+            FollowActionType::PlayAgain => "Play Again",
+            FollowActionType::Next => "Next",
+            FollowActionType::Previous => "Previous",
+            FollowActionType::First => "First",
+            FollowActionType::Last => "Last",
+            FollowActionType::Random => "Random",
+            FollowActionType::Other => "Other",
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            FollowActionType::None => "none",
+            FollowActionType::Stop => "stop",
+            FollowActionType::PlayAgain => "play_again",
+            FollowActionType::Next => "next",
+            FollowActionType::Previous => "previous",
+            FollowActionType::First => "first",
+            FollowActionType::Last => "last",
+            FollowActionType::Random => "random",
+            FollowActionType::Other => "other",
+        }
+    }
+
+    pub fn from_str(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "none" | "off" => Some(FollowActionType::None),
+            "stop" => Some(FollowActionType::Stop),
+            "play_again" | "again" => Some(FollowActionType::PlayAgain),
+            "next" => Some(FollowActionType::Next),
+            "previous" | "prev" => Some(FollowActionType::Previous),
+            "first" => Some(FollowActionType::First),
+            "last" => Some(FollowActionType::Last),
+            "random" => Some(FollowActionType::Random),
+            "other" => Some(FollowActionType::Other),
+            _ => None,
+        }
+    }
+}
+
+/// Configuración de Follow Action de un clip.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FollowAction {
+    pub action: FollowActionType,
+    /// Duración en beats tras la cual se ejecuta la acción (<= 0.0 usa la duración del clip/loop).
+    pub after_beats: f64,
+}
+
+impl Default for FollowAction {
+    fn default() -> Self {
+        Self {
+            action: FollowActionType::None,
+            after_beats: 4.0,
+        }
+    }
+}
+
+impl FollowAction {
+    pub fn is_active(&self) -> bool {
+        self.action != FollowActionType::None
     }
 }
 
@@ -428,6 +527,10 @@ pub struct Clip {
     pub state: AtomicU8,
     pub trigger_mode: TriggerMode,
     pub launch_mode: ClipLaunchMode,
+    /// Override opcional de cuantización de lanzamiento para este clip (`None` = hereda escena/global).
+    pub launch_quantization: Option<QuantizationGrid>,
+    /// Acción automática al finalizar el ciclo/duración del clip.
+    pub follow_action: FollowAction,
     /// Ganancia lineal del clip (`0.0..=2.0`, default `1.0` = 0 dB).
     pub gain: f32,
     pub start_sample: u64,    // Cuándo empezó a sonar realmente
@@ -454,6 +557,8 @@ impl Clip {
             state: AtomicU8::new(ClipState::Stopped as u8),
             trigger_mode: TriggerMode::Trigger,
             launch_mode: ClipLaunchMode::Trigger,
+            launch_quantization: None,
+            follow_action: FollowAction::default(),
             gain: 1.0,
             start_sample: 0,
             // NOTA: `loop_enabled` arranca en true por defecto para que el
@@ -476,6 +581,8 @@ impl Clip {
             state: AtomicU8::new(ClipState::Stopped as u8),
             trigger_mode: TriggerMode::Trigger,
             launch_mode: ClipLaunchMode::Trigger,
+            launch_quantization: None,
+            follow_action: FollowAction::default(),
             gain: 1.0,
             start_sample: 0,
             loop_enabled: true,
@@ -495,6 +602,14 @@ impl Clip {
 
     pub fn set_launch_mode(&mut self, mode: ClipLaunchMode) {
         self.launch_mode = mode;
+    }
+
+    pub fn set_launch_quantization(&mut self, grid: Option<QuantizationGrid>) {
+        self.launch_quantization = grid;
+    }
+
+    pub fn set_follow_action(&mut self, follow_action: FollowAction) {
+        self.follow_action = follow_action;
     }
 
     pub fn set_gain(&mut self, gain: f32) {

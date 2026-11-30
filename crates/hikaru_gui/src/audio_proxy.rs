@@ -170,6 +170,28 @@ pub enum GuiCommand {
         scene_idx: usize,
         mode: hikaru_sequencer::ClipLaunchMode,
     },
+    SetClipLaunchQuantization {
+        track_idx: usize,
+        scene_idx: usize,
+        grid: Option<hikaru_sequencer::QuantizationGrid>,
+    },
+    SetClipFollowAction {
+        track_idx: usize,
+        scene_idx: usize,
+        follow_action: hikaru_sequencer::FollowAction,
+    },
+    ReturnTrackToArrangement {
+        track_idx: usize,
+    },
+    ReturnAllToArrangement,
+    StartSlotRecording {
+        track_idx: usize,
+        scene_idx: usize,
+    },
+    StopSlotRecording {
+        track_idx: usize,
+        launch_after: bool,
+    },
     ReleaseClip {
         track_idx: usize,
         scene_idx: usize,

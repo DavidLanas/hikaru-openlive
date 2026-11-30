@@ -2,7 +2,9 @@
 
 use hikaru_transport::TransportPosition;
 
-use crate::clip::{Clip, ClipLaunchMode, ClipState, VoiceState};
+use crate::clip::{
+    Clip, ClipLaunchMode, ClipMidiTimeline, ClipState, FollowAction, FollowActionType, VoiceState,
+};
 use crate::quantizer::{QuantizationEngine, QuantizationGrid};
 
 pub const MAX_TRACKS: usize = 16;
@@ -19,6 +21,11 @@ pub struct TrackMatrix {
     pub global_quantization: QuantizationGrid,
     /// Override opcional de cuantización por escena (`None` = hereda global).
     pub scene_quantizations: [Option<QuantizationGrid>; MAX_SCENES],
+    /// Modo Take-over por pista: `true` cuando el Clip Launcher tomó el control
+    /// sobre el Arranger en esa pista (se limpia con "Back to Arrangement").
+    pub track_takeover: [bool; MAX_TRACKS],
+    /// Índice de escena actualmente grabando en cada pista (`None` si no graba).
+    pub recording_slot: [Option<usize>; MAX_TRACKS],
 }
 
 impl TrackMatrix {
@@ -30,6 +37,8 @@ impl TrackMatrix {
             scene_count: DEFAULT_SCENE_COUNT,
             global_quantization: QuantizationGrid::Quarter,
             scene_quantizations: [None; MAX_SCENES],
+            track_takeover: [false; MAX_TRACKS],
+            recording_slot: [None; MAX_TRACKS],
         }
     }
 
@@ -217,6 +226,7 @@ impl TrackMatrix {
         }
         if let Some(clip) = &mut self.slots[track_idx][scene_idx] {
             clip.launch(now_sample, legato_ref);
+            self.track_takeover[track_idx] = true;
             true
         } else {
             false
@@ -266,6 +276,174 @@ impl TrackMatrix {
         }
     }
 
+    pub fn set_clip_launch_quantization(
+        &mut self,
+        track_idx: usize,
+        scene_idx: usize,
+        grid: Option<QuantizationGrid>,
+    ) -> bool {
+        if track_idx >= MAX_TRACKS || scene_idx >= MAX_SCENES {
+            return false;
+        }
+        if let Some(clip) = &mut self.slots[track_idx][scene_idx] {
+            clip.set_launch_quantization(grid);
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn set_clip_follow_action(
+        &mut self,
+        track_idx: usize,
+        scene_idx: usize,
+        follow_action: FollowAction,
+    ) -> bool {
+        if track_idx >= MAX_TRACKS || scene_idx >= MAX_SCENES {
+            return false;
+        }
+        if let Some(clip) = &mut self.slots[track_idx][scene_idx] {
+            clip.set_follow_action(follow_action);
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn set_track_takeover(&mut self, track_idx: usize, active: bool) {
+        if track_idx < MAX_TRACKS {
+            self.track_takeover[track_idx] = active;
+        }
+    }
+
+    pub fn is_track_takeover(&self, track_idx: usize) -> bool {
+        track_idx < MAX_TRACKS && self.track_takeover[track_idx]
+    }
+
+    /// Detiene cualquier clip del launcher en la pista y devuelve el control al Arranger.
+    pub fn return_to_arrangement(&mut self, track_idx: usize) {
+        if track_idx >= MAX_TRACKS {
+            return;
+        }
+        for s in 0..MAX_SCENES {
+            if let Some(clip) = &self.slots[track_idx][s] {
+                clip.set_state(ClipState::Stopped);
+            }
+        }
+        self.track_takeover[track_idx] = false;
+    }
+
+    /// Devuelve todas las pistas al Arranger ("Back to Arrangement" global).
+    pub fn return_all_to_arrangement(&mut self) {
+        for track in 0..MAX_TRACKS {
+            self.return_to_arrangement(track);
+        }
+    }
+
+    /// Inicia la grabación en un slot específico de la matriz.
+    pub fn start_slot_recording(&mut self, track_idx: usize, scene_idx: usize) -> bool {
+        if track_idx >= MAX_TRACKS || scene_idx >= MAX_SCENES {
+            return false;
+        }
+        for s in 0..MAX_SCENES {
+            if s != scene_idx {
+                if let Some(other) = &self.slots[track_idx][s] {
+                    other.set_state(ClipState::Stopped);
+                }
+            }
+        }
+        if self.slots[track_idx][scene_idx].is_none() {
+            let clip_id = (track_idx * MAX_SCENES + scene_idx + 1) as u32;
+            self.slots[track_idx][scene_idx] =
+                Some(Clip::new_midi(clip_id, ClipMidiTimeline::default()));
+        }
+        if let Some(clip) = &self.slots[track_idx][scene_idx] {
+            clip.set_state(ClipState::Recording);
+        }
+        self.recording_slot[track_idx] = Some(scene_idx);
+        self.track_takeover[track_idx] = true;
+        true
+    }
+
+    /// Finaliza la grabación del slot activo en `track_idx`.
+    /// Si `launch_after` es `true`, el clip pasa inmediatamente a `Playing`.
+    pub fn stop_slot_recording(&mut self, track_idx: usize, launch_after: bool) -> Option<usize> {
+        if track_idx >= MAX_TRACKS {
+            return None;
+        }
+        let scene_idx = self.recording_slot[track_idx].take()?;
+        if let Some(clip) = &self.slots[track_idx][scene_idx] {
+            clip.set_state(if launch_after {
+                ClipState::Playing
+            } else {
+                ClipState::Stopped
+            });
+        }
+        Some(scene_idx)
+    }
+
+    /// Resuelve la escena destino para un Follow Action dada la lista de escenas
+    /// ocupadas en la pista (`populated_scenes`, ordenada ascendentemente).
+    /// Retorna `Some(Some(scene))` para lanzar escena, `Some(None)` para detener
+    /// la pista (`Stop`), o `None` si no hay acción (`None`).
+    pub fn resolve_follow_action_target(
+        action: FollowActionType,
+        current_scene: usize,
+        populated_scenes: &[usize],
+        seed: u64,
+    ) -> Option<Option<usize>> {
+        match action {
+            FollowActionType::None => None,
+            FollowActionType::Stop => Some(None),
+            FollowActionType::PlayAgain => Some(Some(current_scene)),
+            FollowActionType::First => populated_scenes.first().copied().map(Some).or(Some(None)),
+            FollowActionType::Last => populated_scenes.last().copied().map(Some).or(Some(None)),
+            FollowActionType::Next => {
+                if populated_scenes.is_empty() {
+                    return Some(None);
+                }
+                let next = populated_scenes
+                    .iter()
+                    .copied()
+                    .find(|&s| s > current_scene)
+                    .or_else(|| populated_scenes.first().copied());
+                Some(next)
+            }
+            FollowActionType::Previous => {
+                if populated_scenes.is_empty() {
+                    return Some(None);
+                }
+                let prev = populated_scenes
+                    .iter()
+                    .rev()
+                    .copied()
+                    .find(|&s| s < current_scene)
+                    .or_else(|| populated_scenes.last().copied());
+                Some(prev)
+            }
+            FollowActionType::Random => {
+                if populated_scenes.is_empty() {
+                    return Some(None);
+                }
+                let idx = (seed as usize) % populated_scenes.len();
+                Some(Some(populated_scenes[idx]))
+            }
+            FollowActionType::Other => {
+                let others: Vec<usize> = populated_scenes
+                    .iter()
+                    .copied()
+                    .filter(|&s| s != current_scene)
+                    .collect();
+                if others.is_empty() {
+                    Some(Some(current_scene))
+                } else {
+                    let idx = (seed as usize) % others.len();
+                    Some(Some(others[idx]))
+                }
+            }
+        }
+    }
+
     /// Dispara inmediatamente una escena completa respetando el flag Legato
     /// individual de cada clip de esa columna.
     pub fn trigger_scene_now(&mut self, scene_idx: usize, now_sample: u64) {
@@ -291,6 +469,7 @@ impl TrackMatrix {
                 }
                 if let Some(clip) = &mut self.slots[track][scene_idx] {
                     clip.launch(now_sample, refs[track]);
+                    self.track_takeover[track] = true;
                 }
             }
         }
@@ -550,5 +729,67 @@ mod tests {
         assert_eq!(matrix.slots[0][1].as_ref().unwrap().get_state(), ClipState::Stopped);
         // Release en modo no-Gate o ya detenido devuelve false
         assert!(!matrix.release_clip(0, 1));
+    }
+
+    #[test]
+    fn takeover_per_clip_quantization_follow_actions_and_slot_recording() {
+        let mut matrix = TrackMatrix::new();
+        matrix.global_quantization = QuantizationGrid::Bar;
+        matrix.set_scene_quantization(1, Some(QuantizationGrid::Quarter));
+
+        let c0 = Clip::new(10, 1);
+        let c1 = Clip::new(11, 2);
+        let c2 = Clip::new(12, 3);
+        matrix.slots[0][0] = Some(c0);
+        matrix.slots[0][1] = Some(c1);
+        matrix.slots[0][3] = Some(c2);
+
+        // Per-clip launch quantization override > scene > global
+        assert!(matrix.set_clip_launch_quantization(0, 1, Some(QuantizationGrid::Sixteenth)));
+        let clip_q = matrix.slots[0][1].as_ref().unwrap().launch_quantization;
+        assert_eq!(
+            QuantizationEngine::resolve_clip_grid(
+                matrix.global_quantization,
+                matrix.scene_quantizations[1],
+                clip_q
+            ),
+            QuantizationGrid::Sixteenth
+        );
+
+        // Take-over mode on trigger + Back to Arrangement
+        assert!(!matrix.is_track_takeover(0));
+        assert!(matrix.trigger_clip(0, 0, 100));
+        assert!(matrix.is_track_takeover(0));
+        matrix.return_to_arrangement(0);
+        assert!(!matrix.is_track_takeover(0));
+        assert_eq!(matrix.slots[0][0].as_ref().unwrap().get_state(), ClipState::Stopped);
+
+        // Follow Actions target resolution
+        let populated = [0, 1, 3];
+        assert_eq!(
+            TrackMatrix::resolve_follow_action_target(FollowActionType::Next, 1, &populated, 0),
+            Some(Some(3))
+        );
+        assert_eq!(
+            TrackMatrix::resolve_follow_action_target(FollowActionType::Next, 3, &populated, 0),
+            Some(Some(0))
+        );
+        assert_eq!(
+            TrackMatrix::resolve_follow_action_target(FollowActionType::Previous, 0, &populated, 0),
+            Some(Some(3))
+        );
+        assert_eq!(
+            TrackMatrix::resolve_follow_action_target(FollowActionType::Stop, 0, &populated, 0),
+            Some(None)
+        );
+
+        // Slot recording into empty slot -> Recording -> stop & launch -> Playing
+        assert!(matrix.start_slot_recording(1, 2));
+        assert_eq!(matrix.recording_slot[1], Some(2));
+        assert_eq!(matrix.slots[1][2].as_ref().unwrap().get_state(), ClipState::Recording);
+        assert!(matrix.is_track_takeover(1));
+        assert_eq!(matrix.stop_slot_recording(1, true), Some(2));
+        assert_eq!(matrix.recording_slot[1], None);
+        assert_eq!(matrix.slots[1][2].as_ref().unwrap().get_state(), ClipState::Playing);
     }
 }

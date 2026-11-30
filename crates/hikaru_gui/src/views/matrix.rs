@@ -31,6 +31,7 @@ pub enum SlotState {
     QueuedToPlay,
     Playing,
     QueuedToStop,
+    Recording,
 }
 
 #[derive(Clone, Debug)]
@@ -381,6 +382,10 @@ pub struct SessionMatrixState {
     pub renaming_scene: Option<(usize, String)>,
     pub scene_drag: Option<usize>,
     pub clip_launch_modes: std::collections::HashMap<(usize, usize), hikaru_sequencer::ClipLaunchMode>,
+    pub clip_launch_quantizations:
+        std::collections::HashMap<(usize, usize), Option<QuantizationGrid>>,
+    pub clip_follow_actions: std::collections::HashMap<(usize, usize), hikaru_sequencer::FollowAction>,
+    pub track_takeover: Vec<bool>,
     pub clip_gains: std::collections::HashMap<(usize, usize), f32>,
 }
 
@@ -413,7 +418,8 @@ impl Default for SessionMatrixState {
             })
             .collect();
 
-        let grid = vec![vec![MatrixSlot::default(); scenes.len()]; tracks.len()];
+        let track_count = tracks.len();
+        let grid = vec![vec![MatrixSlot::default(); scenes.len()]; track_count];
 
         Self {
             grid,
@@ -432,6 +438,9 @@ impl Default for SessionMatrixState {
             renaming_scene: None,
             scene_drag: None,
             clip_launch_modes: std::collections::HashMap::new(),
+            clip_launch_quantizations: std::collections::HashMap::new(),
+            clip_follow_actions: std::collections::HashMap::new(),
+            track_takeover: vec![false; track_count],
             clip_gains: std::collections::HashMap::new(),
         }
     }
@@ -843,6 +852,97 @@ impl SessionMatrixState {
             mode,
         });
         true
+    }
+
+    pub fn clip_launch_quantization(
+        &self,
+        track_idx: usize,
+        scene_idx: usize,
+    ) -> Option<QuantizationGrid> {
+        self.clip_launch_quantizations
+            .get(&(track_idx, scene_idx))
+            .copied()
+            .flatten()
+    }
+
+    pub fn set_clip_launch_quantization(
+        &mut self,
+        track_idx: usize,
+        scene_idx: usize,
+        grid: Option<QuantizationGrid>,
+        audio_proxy: &AudioProxy,
+    ) -> bool {
+        if self.slot(track_idx, scene_idx).and_then(|s| s.clip.as_ref()).is_none() {
+            return false;
+        }
+        if let Some(g) = grid {
+            self.clip_launch_quantizations
+                .insert((track_idx, scene_idx), Some(g));
+        } else {
+            self.clip_launch_quantizations.remove(&(track_idx, scene_idx));
+        }
+        audio_proxy.send(GuiCommand::SetClipLaunchQuantization {
+            track_idx,
+            scene_idx,
+            grid,
+        });
+        true
+    }
+
+    pub fn clip_follow_action(
+        &self,
+        track_idx: usize,
+        scene_idx: usize,
+    ) -> hikaru_sequencer::FollowAction {
+        self.clip_follow_actions
+            .get(&(track_idx, scene_idx))
+            .copied()
+            .unwrap_or_default()
+    }
+
+    pub fn set_clip_follow_action(
+        &mut self,
+        track_idx: usize,
+        scene_idx: usize,
+        follow_action: hikaru_sequencer::FollowAction,
+        audio_proxy: &AudioProxy,
+    ) -> bool {
+        if self.slot(track_idx, scene_idx).and_then(|s| s.clip.as_ref()).is_none() {
+            return false;
+        }
+        self.clip_follow_actions
+            .insert((track_idx, scene_idx), follow_action);
+        audio_proxy.send(GuiCommand::SetClipFollowAction {
+            track_idx,
+            scene_idx,
+            follow_action,
+        });
+        true
+    }
+
+    pub fn is_track_takeover(&self, track_idx: usize) -> bool {
+        self.track_takeover.get(track_idx).copied().unwrap_or(false)
+    }
+
+    pub fn set_track_takeover(&mut self, track_idx: usize, active: bool) {
+        if track_idx >= self.track_takeover.len() {
+            self.track_takeover.resize(track_idx + 1, false);
+        }
+        self.track_takeover[track_idx] = active;
+    }
+
+    pub fn return_track_to_arrangement(&mut self, audio_proxy: &AudioProxy, track_idx: usize) {
+        self.stop_track(audio_proxy, track_idx);
+        self.set_track_takeover(track_idx, false);
+        audio_proxy.send(GuiCommand::ReturnTrackToArrangement { track_idx });
+    }
+
+    pub fn return_all_to_arrangement(&mut self, audio_proxy: &AudioProxy) {
+        self.stop_all_clips(audio_proxy);
+        for t in &mut self.track_takeover {
+            *t = false;
+        }
+        audio_proxy.send(GuiCommand::ReturnAllToArrangement);
     }
 
     pub fn release_pad(
@@ -1346,6 +1446,7 @@ pub(crate) fn trigger_pad(state: &mut SessionMatrixState, audio_proxy: &AudioPro
                     clip.local_bar = 1.0;
                 }
             }
+            state.set_track_takeover(track_idx, true);
 
             audio_proxy.send(GuiCommand::TriggerClip {
                 track_idx,
@@ -1379,6 +1480,7 @@ pub(crate) fn trigger_scene(state: &mut SessionMatrixState, audio_proxy: &AudioP
             if let Some(clip) = state.grid[track_idx][scene_idx].clip.as_mut() {
                 clip.local_bar = 1.0;
             }
+            state.set_track_takeover(track_idx, true);
             sync_midi_clip(state, audio_proxy, track_idx, scene_idx);
         }
     }
@@ -3140,6 +3242,7 @@ pub fn render(ui: &mut Ui, state: &mut AppState) {
 
                 if let Some(clip) = clip_opt {
                     // Populated Bitwig Clip Card
+                    let is_recording = slot_state == SlotState::Recording;
                     let is_queued_to_stop = slot_state == SlotState::QueuedToStop;
                     let is_playing = slot_state == SlotState::Playing || is_queued_to_stop;
                     let effective_color = clip.color.unwrap_or(track_color);
@@ -3173,7 +3276,9 @@ pub fn render(ui: &mut Ui, state: &mut AppState) {
                         pos2(top_strip.min.x + 3.0, top_strip.min.y + 2.0),
                         vec2(12.0, 12.0),
                     );
-                    if is_playing {
+                    if is_recording {
+                        icons::paint_record_circle(&lg_painter, ic_rect, REC_RED, true);
+                    } else if is_playing {
                         let stop_icon_col = if is_queued_to_stop {
                             let blink = (ui.ctx().input(|i| i.time) * 6.0).sin() > 0.0;
                             if blink {
@@ -3260,7 +3365,9 @@ pub fn render(ui: &mut Ui, state: &mut AppState) {
                     }
 
                     // Internal clip playhead line when actively playing
-                    if is_playing {
+                    if is_recording {
+                        icons::paint_record_circle(&lg_painter, ic_rect, REC_RED, true);
+                    } else if is_playing {
                         if let Some(frame) = state.clip_playhead_frame(track_idx, scene_idx) {
                             let engine_sr = state.transport.sample_rate.get().max(1.0) as f64;
                             let norm_pos = match &clip.content {
@@ -5267,24 +5374,43 @@ pub fn render(ui: &mut Ui, state: &mut AppState) {
         state.matrix_state.selected_slot = Some((t_idx, s_idx));
         select_matrix_track(state, t_idx);
 
-        if let Some(slot) = state.matrix_state.slot(t_idx, s_idx) {
-            if let Some(ref clip) = slot.clip {
-                state.clip_editor.active_target =
-                    Some(crate::views::detail_editor_panel::ClipEditorTarget::Matrix {
-                        track_idx: t_idx,
-                        slot_idx: s_idx,
-                    });
-                state.clip_editor.cached_name = clip.name.clone();
-                state.clip_editor.cached_duration_secs = clip.duration_secs();
-                let first_ev = clip.audio_events().first();
-                state.clip_editor.cached_sample_rate = first_ev.map(|e| e.sample_rate).unwrap_or(44100);
-                state.clip_editor.cached_gain = first_ev.map(|e| e.gain).unwrap_or(1.0);
-                state.clip_editor.cached_pan = 0.0;
-                state.clip_editor.cached_stretch_mode = hikaru_core::audio_clip_event::StretchMode::Raw;
-            }
-        }
+        let cur_state = state
+            .matrix_state
+            .slot(t_idx, s_idx)
+            .map(|s| s.state.clone())
+            .unwrap_or(SlotState::Empty);
+        let has_clip = state
+            .matrix_state
+            .slot(t_idx, s_idx)
+            .and_then(|s| s.clip.as_ref())
+            .is_some();
+        let mixer_idx = mixer_index_of_matrix_track(t_idx);
+        let is_armed = state.live_tracks.get(mixer_idx).map(|t| t.arm).unwrap_or(false);
 
-        state.trigger_clip_slot(t_idx, s_idx);
+        if cur_state == SlotState::Recording {
+            stop_slot_recording(state, t_idx, true);
+        } else if !has_clip && is_armed {
+            start_slot_recording(state, t_idx, s_idx);
+        } else {
+            if let Some(slot) = state.matrix_state.slot(t_idx, s_idx) {
+                if let Some(ref clip) = slot.clip {
+                    state.clip_editor.active_target =
+                        Some(crate::views::detail_editor_panel::ClipEditorTarget::Matrix {
+                            track_idx: t_idx,
+                            slot_idx: s_idx,
+                        });
+                    state.clip_editor.cached_name = clip.name.clone();
+                    state.clip_editor.cached_duration_secs = clip.duration_secs();
+                    let first_ev = clip.audio_events().first();
+                    state.clip_editor.cached_sample_rate = first_ev.map(|e| e.sample_rate).unwrap_or(44100);
+                    state.clip_editor.cached_gain = first_ev.map(|e| e.gain).unwrap_or(1.0);
+                    state.clip_editor.cached_pan = 0.0;
+                    state.clip_editor.cached_stretch_mode = hikaru_core::audio_clip_event::StretchMode::Raw;
+                }
+            }
+
+            state.trigger_clip_slot(t_idx, s_idx);
+        }
     }
 
     if let Some((t_idx, s_idx)) = select_slot_action {
@@ -5434,11 +5560,187 @@ pub fn render_scene_context_menu(ui: &mut Ui, state: &mut AppState) {
             SceneMenuAction::Duplicate => {
                 state.duplicate_scene_at(scene_idx);
             }
+            SceneMenuAction::CaptureToArranger => {
+                capture_scene_to_arranger(state, scene_idx);
+            }
             SceneMenuAction::Delete => {
                 state.remove_scene_at(scene_idx);
             }
         }
     }
+}
+
+fn push_matrix_clip_to_arranger(
+    state: &mut AppState,
+    track_idx: usize,
+    clip: &MatrixClip,
+    start_tick: u64,
+) {
+    let ppqn = state.playlist_state.ppqn.max(1);
+    let bpm = state.transport.bpm.max(20.0);
+    let new_id = state.playlist_state.next_clip_id;
+    state.playlist_state.next_clip_id += 1;
+    let track_id = mixer_index_of_matrix_track(track_idx);
+    let col = clip.color.unwrap_or_else(|| track_color_for(track_idx));
+    let duration_ticks = if clip.duration_secs > 0.0 {
+        let beats = clip.duration_secs * (bpm as f64 / 60.0);
+        ((beats * ppqn as f64).round() as u64).max(ppqn)
+    } else {
+        ppqn * 4
+    };
+
+    let clip_type = match &clip.content {
+        ClipData::Audio { .. } => crate::views::playlist::ClipType::Audio {
+            sample_path: clip.path.to_string_lossy().to_string(),
+            peaks: clip.peaks.clone(),
+            sample_offset_ticks: 0,
+            total_sample_ticks: duration_ticks,
+        },
+        ClipData::Midi { .. } => {
+            crate::views::playlist::ClipType::Pattern { pattern_id: clip.id.max(1) }
+        }
+    };
+
+    state.playlist_state.clips.push((
+        track_id,
+        crate::views::playlist::PlaylistClip {
+            id: new_id,
+            name: clip.name.clone(),
+            start_tick,
+            duration_ticks,
+            clip_type,
+            color: col,
+            muted: clip.muted,
+            loop_enabled: clip.loop_enabled,
+        },
+    ));
+}
+
+/// Captura todos los clips de una escena del Clip Launcher y los inserta en el
+/// Arranger (`PlaylistState`) en la posición actual del playhead.
+pub fn capture_scene_to_arranger(state: &mut AppState, scene_idx: usize) -> usize {
+    let start_tick = state.playlist_state.playhead_tick;
+    let mut captured = 0usize;
+
+    let track_count = state.matrix_state.grid.len();
+    for track_idx in 0..track_count {
+        let Some(clip) = state
+            .matrix_state
+            .grid
+            .get(track_idx)
+            .and_then(|row| row.get(scene_idx))
+            .and_then(|s| s.clip.as_ref())
+            .cloned()
+        else {
+            continue;
+        };
+        push_matrix_clip_to_arranger(state, track_idx, &clip, start_tick);
+        captured += 1;
+    }
+
+    if captured > 0 {
+        state.playlist_state.needs_full_sync = true;
+        state.panel_layout.show_arranger = true;
+    }
+    captured
+}
+
+/// Captura todos los clips actualmente en reproducción (`SlotState::Playing`)
+/// del Clip Launcher y los inserta en el Arranger en la posición del playhead.
+pub fn capture_playing_to_arranger(state: &mut AppState) -> usize {
+    let start_tick = state.playlist_state.playhead_tick;
+    let mut captured = 0usize;
+
+    let track_count = state.matrix_state.grid.len();
+    let scene_count = state.matrix_state.scenes.len();
+    for track_idx in 0..track_count {
+        for scene_idx in 0..scene_count {
+            let Some(slot) = state.matrix_state.slot(track_idx, scene_idx) else {
+                continue;
+            };
+            if slot.state != SlotState::Playing {
+                continue;
+            }
+            let Some(clip) = slot.clip.clone() else {
+                continue;
+            };
+            push_matrix_clip_to_arranger(state, track_idx, &clip, start_tick);
+            captured += 1;
+        }
+    }
+
+    if captured > 0 {
+        state.playlist_state.needs_full_sync = true;
+        state.panel_layout.show_arranger = true;
+    }
+    captured
+}
+
+/// Inicia la grabación en un slot del Clip Launcher.
+pub fn start_slot_recording(state: &mut AppState, track_idx: usize, scene_idx: usize) -> bool {
+    if track_idx >= state.matrix_state.grid.len() || scene_idx >= state.matrix_state.scenes.len() {
+        return false;
+    }
+    for s in 0..state.matrix_state.scenes.len() {
+        if s != scene_idx {
+            if let Some(other) = state.matrix_state.slot_mut(track_idx, s) {
+                if other.state == SlotState::Playing || other.state == SlotState::Recording {
+                    other.state = SlotState::Stopped;
+                }
+            }
+        }
+    }
+    let need_create = state
+        .matrix_state
+        .slot(track_idx, scene_idx)
+        .and_then(|s| s.clip.as_ref())
+        .is_none();
+    if need_create {
+        create_empty_midi_clip(&mut state.matrix_state, &state.audio_proxy, track_idx, scene_idx);
+        if let Some(clip) = state
+            .matrix_state
+            .slot_mut(track_idx, scene_idx)
+            .and_then(|s| s.clip.as_mut())
+        {
+            clip.name = format!("Rec {}-{}", track_idx + 1, scene_idx + 1);
+        }
+    }
+    if let Some(slot) = state.matrix_state.slot_mut(track_idx, scene_idx) {
+        slot.state = SlotState::Recording;
+    }
+    state.matrix_state.set_track_takeover(track_idx, true);
+    state.audio_proxy.send(GuiCommand::StartSlotRecording {
+        track_idx,
+        scene_idx,
+    });
+    true
+}
+
+/// Detiene la grabación activa en `track_idx` y opcionalmente dispara el clip resultante.
+pub fn stop_slot_recording(state: &mut AppState, track_idx: usize, launch_after: bool) -> Option<usize> {
+    if track_idx >= state.matrix_state.grid.len() {
+        return None;
+    }
+    let mut recorded_scene = None;
+    for s in 0..state.matrix_state.scenes.len() {
+        if let Some(slot) = state.matrix_state.slot_mut(track_idx, s) {
+            if slot.state == SlotState::Recording {
+                slot.state = if launch_after {
+                    SlotState::Playing
+                } else {
+                    SlotState::Stopped
+                };
+                recorded_scene = Some(s);
+            }
+        }
+    }
+    if recorded_scene.is_some() {
+        state.audio_proxy.send(GuiCommand::StopSlotRecording {
+            track_idx,
+            launch_after,
+        });
+    }
+    recorded_scene
 }
 
 #[allow(dead_code)]

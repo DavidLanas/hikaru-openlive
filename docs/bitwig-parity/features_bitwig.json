@@ -37,9 +37,9 @@
   "summary": {
     "areas": 29,
     "features": 725,
-    "done": 376,
+    "done": 380,
     "in_progress": 15,
-    "planned": 334,
+    "planned": 330,
     "bugs": 1,
     "parity_percent": 52
   },
@@ -161,12 +161,14 @@
         {
           "id": "cl-19",
           "name": "Clip recording into slots",
-          "status": "planned"
+          "status": "done",
+          "evidence": "hikaru_sequencer::TrackMatrix::start_slot_recording/stop_slot_recording, hikaru_audio_engine::AudioEngine::start_slot_recording/stop_slot_recording, hikaru_gui::views::matrix::SlotState::Recording"
         },
         {
           "id": "cl-20",
           "name": "Follow actions",
-          "status": "planned"
+          "status": "done",
+          "evidence": "hikaru_sequencer::clip::FollowAction/FollowActionType, hikaru_audio_engine::AudioEngine::evaluate_follow_actions, hikaru_gui::views::audio_detail_editor"
         },
         {
           "id": "cl-21",
@@ -189,12 +191,14 @@
         {
           "id": "cl-25",
           "name": "Capture scene performance to Arranger",
-          "status": "planned"
+          "status": "done",
+          "evidence": "hikaru_gui::views::matrix::capture_scene_to_arranger/capture_playing_to_arranger, hikaru_gui::ui::scene_context_menu::SceneMenuAction::CaptureToArranger"
         },
         {
           "id": "cl-26",
           "name": "Take-over mode and per-clip launch settings",
-          "status": "planned"
+          "status": "done",
+          "evidence": "hikaru_sequencer::TrackMatrix::track_takeover/return_to_arrangement, QuantizationEngine::resolve_clip_grid, hikaru_audio_engine::AudioEngine::set_clip_launch_quantization/return_track_to_arrangement"
         }
       ]
     },

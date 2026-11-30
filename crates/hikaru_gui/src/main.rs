@@ -475,6 +475,36 @@ fn run_gui(options: GuiOptions) -> ExitCode {
                         engine.set_clip_launch_mode(track_idx, scene_idx, mode);
                     }
                 }
+                GuiCommand::SetClipLaunchQuantization { track_idx, scene_idx, grid } => {
+                    if let Ok(mut engine) = engine_for_commands.lock() {
+                        engine.set_clip_launch_quantization(track_idx, scene_idx, grid);
+                    }
+                }
+                GuiCommand::SetClipFollowAction { track_idx, scene_idx, follow_action } => {
+                    if let Ok(mut engine) = engine_for_commands.lock() {
+                        engine.set_clip_follow_action(track_idx, scene_idx, follow_action);
+                    }
+                }
+                GuiCommand::ReturnTrackToArrangement { track_idx } => {
+                    if let Ok(mut engine) = engine_for_commands.lock() {
+                        engine.return_track_to_arrangement(track_idx);
+                    }
+                }
+                GuiCommand::ReturnAllToArrangement => {
+                    if let Ok(mut engine) = engine_for_commands.lock() {
+                        engine.return_all_to_arrangement();
+                    }
+                }
+                GuiCommand::StartSlotRecording { track_idx, scene_idx } => {
+                    if let Ok(mut engine) = engine_for_commands.lock() {
+                        engine.start_slot_recording(track_idx, scene_idx);
+                    }
+                }
+                GuiCommand::StopSlotRecording { track_idx, launch_after } => {
+                    if let Ok(mut engine) = engine_for_commands.lock() {
+                        engine.stop_slot_recording(track_idx, launch_after);
+                    }
+                }
                 GuiCommand::ReleaseClip { track_idx, scene_idx } => {
                     if let Ok(mut engine) = engine_for_commands.lock() {
                         engine.release_clip(track_idx, scene_idx);

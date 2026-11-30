@@ -788,6 +788,78 @@ pub fn render(ui: &mut egui::Ui, app: &mut AppState, target: AudioEditorTarget) 
                 }
             });
 
+            // Per-clip Launch Quantization override
+            let cur_lq = app.matrix_state.clip_launch_quantization(track, slot);
+            tui.horizontal(|ui| {
+                ui.label(egui::RichText::new("Quant").size(9.5).color(theme::TEXT_SECONDARY));
+                let lq_label = cur_lq.map(|g| g.label()).unwrap_or("Inherit");
+                egui::ComboBox::from_id_salt(("clip_launch_q", track, slot))
+                    .width(w - 48.0)
+                    .selected_text(lq_label)
+                    .show_ui(ui, |ui| {
+                        if ui.selectable_label(cur_lq.is_none(), "Inherit").clicked() {
+                            app.matrix_state.set_clip_launch_quantization(
+                                track,
+                                slot,
+                                None,
+                                &app.audio_proxy,
+                            );
+                        }
+                        for g in hikaru_sequencer::QuantizationGrid::ALL {
+                            if ui.selectable_label(cur_lq == Some(g), g.label()).clicked() {
+                                app.matrix_state.set_clip_launch_quantization(
+                                    track,
+                                    slot,
+                                    Some(g),
+                                    &app.audio_proxy,
+                                );
+                            }
+                        }
+                    });
+            });
+
+            // Follow Action (None / Stop / Play Again / Next / Previous / First / Last / Random / Other)
+            let mut cur_fa = app.matrix_state.clip_follow_action(track, slot);
+            tui.horizontal(|ui| {
+                ui.label(egui::RichText::new("Follow").size(9.5).color(theme::TEXT_SECONDARY));
+                egui::ComboBox::from_id_salt(("clip_follow_action", track, slot))
+                    .width(w - 50.0)
+                    .selected_text(cur_fa.action.label())
+                    .show_ui(ui, |ui| {
+                        for fa in hikaru_sequencer::FollowActionType::ALL {
+                            if ui.selectable_label(cur_fa.action == fa, fa.label()).clicked() {
+                                cur_fa.action = fa;
+                                app.matrix_state.set_clip_follow_action(
+                                    track,
+                                    slot,
+                                    cur_fa,
+                                    &app.audio_proxy,
+                                );
+                            }
+                        }
+                    });
+            });
+            if cur_fa.is_active() {
+                tui.horizontal(|ui| {
+                    ui.label(egui::RichText::new("After").size(9.5).color(theme::TEXT_SECONDARY));
+                    let dv = ui.add(
+                        egui::DragValue::new(&mut cur_fa.after_beats)
+                            .speed(0.25)
+                            .range(0.0..=128.0)
+                            .suffix(" beats")
+                            .fixed_decimals(2),
+                    );
+                    if dv.changed() {
+                        app.matrix_state.set_clip_follow_action(
+                            track,
+                            slot,
+                            cur_fa,
+                            &app.audio_proxy,
+                        );
+                    }
+                });
+            }
+
             // Clip Gain Handle (-60 dB .. +6 dB)
             let mut cur_gain_db = app.matrix_state.clip_gain_db(track, slot);
             tui.horizontal(|ui| {
