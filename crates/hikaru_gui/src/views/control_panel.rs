@@ -26,12 +26,17 @@ const DASH_BG: Color32 = hex(0x2B2B2B);
 const DASH_TOPBAR_BG: Color32 = hex(0x2E2E2E);
 const DASH_BORDER: Color32 = hex(0x3F3F3F);
 const DASH_DIVIDER: Color32 = hex(0x212121);
+const DASH_SECTION_LINE: Color32 = hex(0x383838);
 const DASH_SEARCH_BG: Color32 = hex(0x1B1B1B);
 const DASH_SEARCH_BORDER: Color32 = hex(0x383838);
 const DASH_BTN_BG: Color32 = hex(0x3A3A3A);
 const DASH_BTN_HOVER: Color32 = hex(0x474747);
 const DASH_BTN_BORDER: Color32 = hex(0x4D4D4D);
 const DASH_ROW_HOVER: Color32 = hex(0x333333);
+const DASH_ORANGE: Color32 = hex(0xEC7414);
+const DASH_LIST_BG: Color32 = hex(0x1E1E1E);
+const DASH_PILL_BG: Color32 = hex(0xE0E0E0);
+const DASH_PILL_TEXT: Color32 = hex(0x1C1C1C);
 
 // =========================================================================
 // NAVEGACIÓN DEL DASHBOARD
@@ -58,15 +63,20 @@ pub enum DashboardSubTab {
     RecentProjects,
     MyProjects,
     MyTemplates,
-    // SETTINGS
+    // SETTINGS (Bitwig-aligned + Hikaru MCP)
+    Interface,
+    Behavior,
     Audio,
+    Recording,
+    Controllers,
+    Synchronization,
+    Locations,
     ExternalPlugins,
     McpServers,
-    Interface,
     // PLUGINS
     VstClap,
     NativeDevices,
-    // HELP
+    // HELP / SETTINGS
     About,
     Shortcuts,
 }
@@ -77,6 +87,169 @@ impl Default for DashboardSubTab {
     }
 }
 
+pub struct BitwigSettingsState {
+    // User Interface
+    pub language_idx: usize,
+    pub display_profile_idx: usize,
+    pub ui_scaling_percent: u32,
+    pub ui_scaling_auto: bool,
+    pub contrast_midtones: f32,
+    pub contrast_black_level: f32,
+    pub contrast_grid_lines: f32,
+    pub meter_mode_idx: usize,
+    pub waveform_display_idx: usize,
+    pub playhead_follow_idx: usize,
+    pub middle_mouse_nav_idx: usize,
+    pub absolute_mouse_mode: bool,
+    pub reverse_zoom_direction: bool,
+    pub show_loop_region: bool,
+    // Behavior
+    pub notify_early_access: bool,
+    pub open_on_start_idx: usize,
+    pub use_template_new_project: bool,
+    pub stretch_behavior_idx: usize,
+    pub tempo_analysis_idx: usize,
+    pub start_clip_from_idx: usize,
+    pub new_track_volume_db: f32,
+    pub import_stretch_mode_idx: usize,
+    pub record_stretch_mode_idx: usize,
+    pub default_fade_ms: f32,
+    pub auto_create_fades: bool,
+    pub sequencer_latency_ms: u32,
+    pub floating_windows_follow_track: bool,
+    pub exclusive_solo: bool,
+    pub select_track_arranger: bool,
+    pub select_track_launcher: bool,
+    pub set_play_start_arranger: bool,
+    pub note_chase: bool,
+    // Audio
+    pub block_size_auto: bool,
+    pub recording_offset_samples: i32,
+    // Recording
+    pub start_transport_on_record: bool,
+    pub write_automation_on_record: bool,
+    pub audio_latency_compensation: bool,
+    pub auto_arm_instrument: bool,
+    pub auto_arm_audio: bool,
+    pub pre_roll_idx: usize,
+    pub metronome_during_preroll: bool,
+    pub record_quantization_idx: usize,
+    pub quantize_note_length: bool,
+    pub recording_resolution_idx: usize,
+    pub bounce_resolution_idx: usize,
+    // Controllers
+    pub takeover_mode_idx: usize,
+    pub configured_controllers: Vec<String>,
+    // Synchronization
+    pub sync_method_idx: usize,
+    pub midi_clock_input_idx: usize,
+    pub ableton_link_start_stop: bool,
+    pub ableton_link_offset_ms: i32,
+    pub mtc_rate_idx: usize,
+    // Locations
+    pub projects_path: String,
+    pub library_path: String,
+    pub packages_path: String,
+    pub sound_locations: Vec<String>,
+    pub controller_scripts_path: String,
+    pub audio_cache_path: String,
+    pub browser_plugins_mode_idx: usize,
+    pub prefer_clap: bool,
+    pub prefer_vst3: bool,
+    pub prefer_64bit: bool,
+    // Plug-ins
+    pub plugin_hosting_mode_idx: usize,
+    pub plugin_override_search: String,
+    pub plugin_overrides: Vec<String>,
+    pub show_plugin_errors_modal: bool,
+    // Shortcuts
+    pub shortcuts_target_idx: usize,
+    pub shortcuts_mapping_idx: usize,
+    pub shortcuts_action_filter: String,
+    pub shortcuts_key_filter: String,
+    pub shortcuts_expanded_cats: Vec<String>,
+    pub map_capslock_note_input: bool,
+}
+
+impl Default for BitwigSettingsState {
+    fn default() -> Self {
+        Self {
+            language_idx: 0,
+            display_profile_idx: 0,
+            ui_scaling_percent: 100,
+            ui_scaling_auto: true,
+            contrast_midtones: 50.0,
+            contrast_black_level: 33.0,
+            contrast_grid_lines: 50.0,
+            meter_mode_idx: 0,
+            waveform_display_idx: 1,
+            playhead_follow_idx: 0,
+            middle_mouse_nav_idx: 1,
+            absolute_mouse_mode: false,
+            reverse_zoom_direction: false,
+            show_loop_region: true,
+            notify_early_access: false,
+            open_on_start_idx: 0,
+            use_template_new_project: false,
+            stretch_behavior_idx: 0,
+            tempo_analysis_idx: 0,
+            start_clip_from_idx: 0,
+            new_track_volume_db: -10.0,
+            import_stretch_mode_idx: 0,
+            record_stretch_mode_idx: 1,
+            default_fade_ms: 10.0,
+            auto_create_fades: true,
+            sequencer_latency_ms: 50,
+            floating_windows_follow_track: false,
+            exclusive_solo: false,
+            select_track_arranger: false,
+            select_track_launcher: false,
+            set_play_start_arranger: true,
+            note_chase: false,
+            block_size_auto: true,
+            recording_offset_samples: 0,
+            start_transport_on_record: false,
+            write_automation_on_record: true,
+            audio_latency_compensation: true,
+            auto_arm_instrument: true,
+            auto_arm_audio: false,
+            pre_roll_idx: 0,
+            metronome_during_preroll: true,
+            record_quantization_idx: 0,
+            quantize_note_length: true,
+            recording_resolution_idx: 1,
+            bounce_resolution_idx: 1,
+            takeover_mode_idx: 2,
+            configured_controllers: Vec::new(),
+            sync_method_idx: 0,
+            midi_clock_input_idx: 0,
+            ableton_link_start_stop: true,
+            ableton_link_offset_ms: 0,
+            mtc_rate_idx: 0,
+            projects_path: "~/Hikaru Studio/Projects".to_string(),
+            library_path: "~/Hikaru Studio/Library".to_string(),
+            packages_path: "~/.HikaruStudio/installed-packages".to_string(),
+            sound_locations: vec!["~/Music/Samples".to_string()],
+            controller_scripts_path: "~/Hikaru Studio/Controller Scripts".to_string(),
+            audio_cache_path: "~/.HikaruStudio/cache/audio".to_string(),
+            browser_plugins_mode_idx: 1,
+            prefer_clap: true,
+            prefer_vst3: true,
+            prefer_64bit: true,
+            plugin_hosting_mode_idx: 0,
+            plugin_override_search: String::new(),
+            plugin_overrides: Vec::new(),
+            show_plugin_errors_modal: false,
+            shortcuts_target_idx: 0,
+            shortcuts_mapping_idx: 0,
+            shortcuts_action_filter: String::new(),
+            shortcuts_key_filter: String::new(),
+            shortcuts_expanded_cats: vec!["File".to_string(), "General".to_string()],
+            map_capslock_note_input: true,
+        }
+    }
+}
+
 pub struct ControlPanelState {
     pub is_open: bool,
     pub top_tab: DashboardTopTab,
@@ -84,6 +257,7 @@ pub struct ControlPanelState {
     pub search_query: String,
     pub recent_projects: Vec<PathBuf>,
     pub status_notice: Option<String>,
+    pub settings: BitwigSettingsState,
 }
 
 impl Default for ControlPanelState {
@@ -95,6 +269,7 @@ impl Default for ControlPanelState {
             search_query: String::new(),
             recent_projects: discover_workspace_projects(),
             status_notice: None,
+            settings: BitwigSettingsState::default(),
         }
     }
 }
@@ -119,7 +294,7 @@ impl ControlPanelState {
         self.top_tab = tab;
         self.sub_tab = match tab {
             DashboardTopTab::User => DashboardSubTab::RecentProjects,
-            DashboardTopTab::Settings => DashboardSubTab::Audio,
+            DashboardTopTab::Settings => DashboardSubTab::Interface,
             DashboardTopTab::Plugins => DashboardSubTab::VstClap,
             DashboardTopTab::Help => DashboardSubTab::About,
         };
@@ -196,11 +371,11 @@ pub fn render(ctx: &Context, state: &mut AppState) {
         .resizable(false)
         .order(Order::Foreground)
         .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
-        .fixed_size([840.0, 560.0])
+        .fixed_size([860.0, 580.0])
         .frame(frame)
         .show(ctx, |ui| {
-            ui.set_min_size(vec2(840.0, 560.0));
-            ui.set_max_size(vec2(840.0, 560.0));
+            ui.set_min_size(vec2(860.0, 580.0));
+            ui.set_max_size(vec2(860.0, 580.0));
 
             // 1. Barra superior estilo Bitwig (USER | SETTINGS | PLUGINS | HELP | ×)
             render_top_bar(ui, state, &mut is_open);
@@ -215,7 +390,7 @@ pub fn render(ctx: &Context, state: &mut AppState) {
 
             // 2. Cuerpo de 2 columnas: Sidebar izquierdo + Contenido derecho
             let body_rect = ui.available_rect_before_wrap();
-            let sidebar_w = 196.0;
+            let sidebar_w = 186.0;
             let sidebar_rect = Rect::from_min_max(
                 body_rect.min,
                 pos2(body_rect.min.x + sidebar_w, body_rect.max.y),
@@ -242,7 +417,7 @@ pub fn render(ctx: &Context, state: &mut AppState) {
 
 fn render_top_bar(ui: &mut Ui, state: &mut AppState, is_open: &mut bool) {
     let top_h = 54.0;
-    let (top_rect, _) = ui.allocate_exact_size(vec2(840.0, top_h), Sense::hover());
+    let (top_rect, _) = ui.allocate_exact_size(vec2(860.0, top_h), Sense::hover());
 
     ui.painter().rect_filled(
         top_rect,
@@ -294,6 +469,14 @@ fn render_top_bar(ui: &mut Ui, state: &mut AppState, is_open: &mut bool) {
             egui::FontId::proportional(17.5),
             color,
         );
+
+        if active {
+            let line_y = top_rect.max.y - 2.0;
+            ui.painter().line_segment(
+                [pos2(tab_rect.min.x + 4.0, line_y), pos2(tab_rect.min.x + 4.0 + text_w, line_y)],
+                Stroke::new(2.5_f32, DASH_ORANGE),
+            );
+        }
 
         if resp.hovered() {
             ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
@@ -356,10 +539,16 @@ fn render_sidebar(
             ("My Templates", DashboardSubTab::MyTemplates),
         ],
         DashboardTopTab::Settings => &[
-            ("Audio & Hardware", DashboardSubTab::Audio),
-            ("External Plugins", DashboardSubTab::ExternalPlugins),
+            ("User Interface", DashboardSubTab::Interface),
+            ("Behavior", DashboardSubTab::Behavior),
+            ("Audio", DashboardSubTab::Audio),
+            ("Recording", DashboardSubTab::Recording),
+            ("Controllers", DashboardSubTab::Controllers),
+            ("Synchronization", DashboardSubTab::Synchronization),
+            ("Locations", DashboardSubTab::Locations),
+            ("Plug-ins", DashboardSubTab::ExternalPlugins),
+            ("Shortcuts", DashboardSubTab::Shortcuts),
             ("MCP Servers", DashboardSubTab::McpServers),
-            ("Interface & Mode", DashboardSubTab::Interface),
         ],
         DashboardTopTab::Plugins => &[
             ("VST3 / CLAP", DashboardSubTab::VstClap),
@@ -374,19 +563,19 @@ fn render_sidebar(
     let pad_x = 22.0;
 
     // Lista superior de sub-pestañas con indicador naranja vertical a la izquierda
-    let mut y = side_rect.min.y + 22.0;
+    let mut y = side_rect.min.y + 20.0;
     for &(label, sub) in items {
         let active = state.control_panel_state.sub_tab == sub;
-        let row_rect = Rect::from_min_size(pos2(side_rect.min.x + pad_x, y), vec2(width - pad_x * 2.0, 26.0));
+        let row_rect = Rect::from_min_size(pos2(side_rect.min.x + pad_x, y), vec2(width - pad_x * 2.0, 24.0));
         let resp = ui.interact(row_rect, ui.id().with(("dash_sub", label)), Sense::click());
 
         if active {
             // Barra vertical naranja Bitwig (2.5px)
             let bar_rect = Rect::from_min_size(
-                pos2(row_rect.min.x, row_rect.min.y + 4.0),
-                vec2(2.5, row_rect.height() - 8.0),
+                pos2(row_rect.min.x, row_rect.min.y + 3.5),
+                vec2(2.5, row_rect.height() - 7.0),
             );
-            ui.painter().rect_filled(bar_rect, 1.0, ACCENT_ORANGE);
+            ui.painter().rect_filled(bar_rect, 1.0, DASH_ORANGE);
         }
 
         let text_col = if active {
@@ -401,7 +590,7 @@ fn render_sidebar(
             pos2(row_rect.min.x + 10.0, row_rect.center().y),
             Align2::LEFT_CENTER,
             label,
-            egui::FontId::proportional(12.5),
+            egui::FontId::proportional(12.0),
             text_col,
         );
 
@@ -412,50 +601,52 @@ fn render_sidebar(
             state.control_panel_state.sub_tab = sub;
         }
 
-        y += 30.0;
+        y += 28.0;
     }
 
-    // Botones de acción apilados abajo (New Project..., Open File..., Save Project..., Audio Setup...)
-    let btn_w = width - pad_x * 2.0;
-    let btn_h = 26.0;
-    let btn_gap = 7.0;
-    let bottom_pad = 24.0;
-    let start_y = side_rect.min.y + height - bottom_pad - (btn_h * 4.0 + btn_gap * 3.0);
+    // Botones de acción apilados abajo (solo en USER, estilo Bitwig)
+    if state.control_panel_state.top_tab == DashboardTopTab::User {
+        let btn_w = width - pad_x * 2.0;
+        let btn_h = 26.0;
+        let btn_gap = 7.0;
+        let bottom_pad = 24.0;
+        let start_y = side_rect.min.y + height - bottom_pad - (btn_h * 4.0 + btn_gap * 3.0);
 
-    let actions = [
-        ("New Project...", 0),
-        ("Open File...", 1),
-        ("Save Project...", 2),
-        ("Audio Setup...", 3),
-    ];
+        let actions = [
+            ("New Project...", 0),
+            ("Open File...", 1),
+            ("Save Project...", 2),
+            ("Audio Setup...", 3),
+        ];
 
-    for (idx, (label, action_id)) in actions.iter().enumerate() {
-        let by = start_y + idx as f32 * (btn_h + btn_gap);
-        let rect = Rect::from_min_size(pos2(side_rect.min.x + pad_x, by), vec2(btn_w, btn_h));
-        if paint_bitwig_button(ui, rect, label, ("dash_side_btn", *action_id)) {
-            match action_id {
-                0 => {
-                    menu_bar::new_project(state);
-                    *is_open = false;
-                }
-                1 => {
-                    menu_bar::open_project(state);
-                    if let Some(p) = state.project_path.clone() {
-                        state.control_panel_state.record_recent(&p);
+        for (idx, (label, action_id)) in actions.iter().enumerate() {
+            let by = start_y + idx as f32 * (btn_h + btn_gap);
+            let rect = Rect::from_min_size(pos2(side_rect.min.x + pad_x, by), vec2(btn_w, btn_h));
+            if paint_bitwig_button(ui, rect, label, ("dash_side_btn", *action_id)) {
+                match action_id {
+                    0 => {
+                        menu_bar::new_project(state);
+                        *is_open = false;
                     }
-                    *is_open = false;
-                }
-                2 => {
-                    menu_bar::save_project(state, false);
-                    if let Some(p) = state.project_path.clone() {
-                        state.control_panel_state.record_recent(&p);
+                    1 => {
+                        menu_bar::open_project(state);
+                        if let Some(p) = state.project_path.clone() {
+                            state.control_panel_state.record_recent(&p);
+                        }
+                        *is_open = false;
                     }
+                    2 => {
+                        menu_bar::save_project(state, false);
+                        if let Some(p) = state.project_path.clone() {
+                            state.control_panel_state.record_recent(&p);
+                        }
+                    }
+                    3 => {
+                        state.control_panel_state.top_tab = DashboardTopTab::Settings;
+                        state.control_panel_state.sub_tab = DashboardSubTab::Audio;
+                    }
+                    _ => {}
                 }
-                3 => {
-                    state.control_panel_state.top_tab = DashboardTopTab::Settings;
-                    state.control_panel_state.sub_tab = DashboardSubTab::Audio;
-                }
-                _ => {}
             }
         }
     }
@@ -489,7 +680,6 @@ fn render_main_content(
             DashboardSubTab::RecentProjects
                 | DashboardSubTab::MyProjects
                 | DashboardSubTab::MyTemplates
-                | DashboardSubTab::ExternalPlugins
                 | DashboardSubTab::VstClap
                 | DashboardSubTab::NativeDevices
         );
@@ -509,22 +699,30 @@ fn render_main_content(
                     DashboardSubTab::QuickStart => render_quick_start(ui, state, is_open),
                     DashboardSubTab::MyProjects => render_my_projects(ui, state, is_open),
                     DashboardSubTab::MyTemplates => render_templates(ui, state, is_open),
+                    DashboardSubTab::Interface => render_interface_tab(ui, state),
+                    DashboardSubTab::Behavior => render_behavior_tab(ui, state),
                     DashboardSubTab::Audio => render_audio_settings(ui, state),
-                    DashboardSubTab::ExternalPlugins | DashboardSubTab::VstClap => {
-                        render_plugins_tab(ui, state);
-                    }
+                    DashboardSubTab::Recording => render_recording_tab(ui, state),
+                    DashboardSubTab::Controllers => render_controllers_tab(ui, state),
+                    DashboardSubTab::Synchronization => render_synchronization_tab(ui, state),
+                    DashboardSubTab::Locations => render_locations_tab(ui, state),
+                    DashboardSubTab::ExternalPlugins => render_plugins_settings_tab(ui, state),
+                    DashboardSubTab::VstClap => render_plugins_tab(ui, state),
                     DashboardSubTab::NativeDevices => render_native_devices(ui, state),
                     DashboardSubTab::McpServers => render_mcp_tab(ui, state),
-                    DashboardSubTab::Interface => render_interface_tab(ui, state),
                     DashboardSubTab::About => render_about_tab(ui),
-                    DashboardSubTab::Shortcuts => render_shortcuts_tab(ui),
+                    DashboardSubTab::Shortcuts => render_shortcuts_tab(ui, state),
                 }
             });
     });
 }
 
 fn render_search_bar(ui: &mut Ui, query: &mut String, width: f32) {
-    let h = 28.0;
+    render_search_bar_hint(ui, query, width, "Type to search...", "dash_search");
+}
+
+fn render_search_bar_hint(ui: &mut Ui, query: &mut String, width: f32, hint: &str, id_salt: &str) {
+    let h = 26.0;
     let (rect, _) = ui.allocate_exact_size(vec2(width, h), Sense::hover());
 
     ui.painter().rect(
@@ -546,13 +744,14 @@ fn render_search_bar(ui: &mut Ui, query: &mut String, width: f32) {
 
     // Campo de texto
     let edit_rect = Rect::from_min_max(
-        pos2(rect.min.x + 26.0, rect.min.y + 3.0),
-        pos2(rect.max.x - 26.0, rect.max.y - 3.0),
+        pos2(rect.min.x + 26.0, rect.min.y + 2.0),
+        pos2(rect.max.x - 26.0, rect.max.y - 2.0),
     );
     ui.allocate_new_ui(UiBuilder::new().max_rect(edit_rect), |ui| {
         let edit = TextEdit::singleline(query)
+            .id_salt(id_salt)
             .frame(false)
-            .hint_text(RichText::new("Type to search...").color(Color32::from_rgb(0x70, 0x70, 0x70)))
+            .hint_text(RichText::new(hint).color(Color32::from_rgb(0x70, 0x70, 0x70)))
             .text_color(TEXT_PRIMARY)
             .desired_width(edit_rect.width());
         ui.add(edit);
@@ -561,7 +760,7 @@ fn render_search_bar(ui: &mut Ui, query: &mut String, width: f32) {
     // Botón × para limpiar búsqueda
     if !query.is_empty() {
         let clr_rect = Rect::from_center_size(pos2(rect.max.x - 14.0, rect.center().y), vec2(18.0, 18.0));
-        let clr_resp = ui.interact(clr_rect, ui.id().with("dash_search_clear"), Sense::click());
+        let clr_resp = ui.interact(clr_rect, ui.id().with(("dash_search_clear", id_salt)), Sense::click());
         let c = clr_rect.center();
         let col = if clr_resp.hovered() { Color32::WHITE } else { icon_col };
         ui.painter().line_segment([pos2(c.x - 3.5, c.y - 3.5), pos2(c.x + 3.5, c.y + 3.5)], Stroke::new(1.2_f32, col));
@@ -752,66 +951,809 @@ fn render_templates(ui: &mut Ui, state: &mut AppState, is_open: &mut bool) {
 }
 
 // =========================================================================
-// SUB-VISTAS DE SETTINGS
+// SUB-VISTAS DE SETTINGS (ESTILO BITWIG)
 // =========================================================================
 
-fn render_audio_settings(ui: &mut Ui, state: &mut AppState) {
-    render_section_title(ui, "Audio & Hardware");
-    ui.add_space(10.0);
+fn render_interface_tab(ui: &mut Ui, state: &mut AppState) {
+    let s = &mut state.control_panel_state.settings;
 
-    let backend_label = format!("{:?}", state.audio_settings_state.selected_backend);
-    if render_setting_row(ui, "Driver Model", &backend_label, ("aud_backend", 0)) {
-        state.audio_settings_state.selected_backend = match state.audio_settings_state.selected_backend {
-            AudioBackend::HikaruNative => AudioBackend::PipeWire,
-            AudioBackend::PipeWire => AudioBackend::Jack,
-            AudioBackend::Jack => AudioBackend::Alsa,
-            AudioBackend::Alsa => AudioBackend::PulseAudio,
-            AudioBackend::PulseAudio => AudioBackend::HikaruNative,
-        };
-    }
-
-    let dev_name = state.audio_settings_state.selected_device.clone();
-    if render_setting_row(ui, "Output Device", &dev_name, ("aud_dev", 1)) {
-        let devs = &state.audio_settings_state.available_devices;
-        if !devs.is_empty() {
-            let idx = devs
-                .iter()
-                .position(|d| *d == state.audio_settings_state.selected_device)
-                .unwrap_or(0);
-            state.audio_settings_state.selected_device = devs[(idx + 1) % devs.len()].clone();
+    render_settings_section(ui, "Language", |ui| {
+        let langs = ["English", "Español", "Japanese"];
+        let current = langs.get(s.language_idx).copied().unwrap_or("English");
+        if let Some(idx) = bitwig_dropdown(ui, current, &langs, ui.available_width(), "ui_lang") {
+            s.language_idx = idx;
         }
-    }
+    });
 
-    let sr_str = format!("{} Hz", state.audio_settings_state.sample_rate);
-    if render_setting_row(ui, "Sample Rate", &sr_str, ("aud_sr", 2)) {
-        state.audio_settings_state.sample_rate = match state.audio_settings_state.sample_rate {
-            44100 => 48000,
-            48000 => 96000,
-            96000 => 192000,
-            _ => 44100,
-        };
-    }
+    render_settings_section(ui, "Display Profile", |ui| {
+        let profiles = ["Single Display (Small)", "Single Display (Large)", "Dual Display"];
+        let current = profiles.get(s.display_profile_idx).copied().unwrap_or("Single Display (Small)");
+        if let Some(idx) = bitwig_dropdown(ui, current, &profiles, ui.available_width(), "ui_disp_prof") {
+            s.display_profile_idx = idx;
+        }
+        ui.add_space(8.0);
 
-    let buf_str = format!("{} samples", state.audio_settings_state.buffer_size);
-    if render_setting_row(ui, "Buffer Size", &buf_str, ("aud_buf", 3)) {
-        state.audio_settings_state.buffer_size = match state.audio_settings_state.buffer_size {
-            64 => 128,
-            128 => 256,
-            256 => 512,
-            512 => 1024,
-            _ => 64,
+        // Mini monitor azul estilo Bitwig
+        ui.vertical_centered(|ui| {
+            let (mon_rect, _) = ui.allocate_exact_size(vec2(138.0, 80.0), Sense::hover());
+            ui.painter().rect(
+                mon_rect,
+                CornerRadius::same(2),
+                Color32::from_rgb(0x88, 0xCA, 0xEC),
+                Stroke::new(2.0_f32, Color32::from_rgb(0x2B, 0x6F, 0x99)),
+                StrokeKind::Inside,
+            );
+            ui.painter().text(
+                mon_rect.center(),
+                Align2::CENTER_CENTER,
+                "1",
+                egui::FontId::proportional(13.0),
+                Color32::from_rgb(0x21, 0x52, 0x70),
+            );
+            ui.add_space(6.0);
+            ui.label(
+                RichText::new("Scaling (Display 1)")
+                    .size(11.0)
+                    .strong()
+                    .color(Color32::from_rgb(0xD8, 0xD8, 0xD8)),
+            );
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                let total_w = 152.0;
+                let pad = ((ui.available_width() - total_w) * 0.5).max(0.0);
+                ui.add_space(pad);
+
+                let (m_rect, _) = ui.allocate_exact_size(vec2(18.0, 20.0), Sense::hover());
+                if paint_bitwig_button(ui, m_rect, "-", ("ui_scale_minus", 0)) && s.ui_scaling_percent > 50 {
+                    s.ui_scaling_percent -= 25;
+                    s.ui_scaling_auto = false;
+                }
+                bitwig_value_pill(ui, &format!("{}%", s.ui_scaling_percent), 44.0);
+                let (p_rect, _) = ui.allocate_exact_size(vec2(18.0, 20.0), Sense::hover());
+                if paint_bitwig_button(ui, p_rect, "+", ("ui_scale_plus", 0)) && s.ui_scaling_percent < 250 {
+                    s.ui_scaling_percent += 25;
+                    s.ui_scaling_auto = false;
+                }
+                ui.add_space(6.0);
+                let (a_rect, _) = ui.allocate_exact_size(vec2(54.0, 20.0), Sense::hover());
+                if paint_bitwig_toggle_button(ui, a_rect, "Auto", s.ui_scaling_auto, "ui_scale_auto") {
+                    s.ui_scaling_auto = !s.ui_scaling_auto;
+                    if s.ui_scaling_auto {
+                        s.ui_scaling_percent = 100;
+                    }
+                }
+            });
+        });
+    });
+
+    render_settings_section(ui, "Contrast", |ui| {
+        render_sub_row(ui, "Midtones", |ui| {
+            bitwig_slider_box(ui, &mut s.contrast_midtones, 0.0, 100.0, "", "ui_c_mid");
+        });
+        render_sub_row(ui, "Black level", |ui| {
+            bitwig_slider_box(ui, &mut s.contrast_black_level, 0.0, 100.0, "", "ui_c_blk");
+        });
+        render_sub_row(ui, "Grid Lines", |ui| {
+            bitwig_slider_box(ui, &mut s.contrast_grid_lines, 0.0, 100.0, "", "ui_c_grd");
+        });
+    });
+
+    render_settings_section(ui, "View", |ui| {
+        render_sub_row(ui, "Meter mode", |ui| {
+            bitwig_segmented(ui, &mut s.meter_mode_idx, &["Peak/RMS", "K-20"], "ui_meter_mode");
+        });
+        render_sub_row(ui, "Waveform display", |ui| {
+            bitwig_segmented(ui, &mut s.waveform_display_idx, &["Linear", "Perceptual"], "ui_wave_disp");
+        });
+        render_sub_row(ui, "Playhead follow mode", |ui| {
+            bitwig_segmented(ui, &mut s.playhead_follow_idx, &["Scroll by pages", "Continuous"], "ui_playhead_follow");
+        });
+    });
+
+    render_settings_section(ui, "Workspace (Hikaru)", |ui| {
+        let mut mode_idx = match state.mode {
+            AppMode::OpenLive => 0,
+            AppMode::OpenStudio => 1,
         };
-    }
+        render_sub_row(ui, "Active mode", |ui| {
+            if bitwig_segmented(ui, &mut mode_idx, &["OpenLive", "OpenStudio"], "ui_hk_mode") {
+                state.mode = if mode_idx == 0 {
+                    AppMode::OpenLive
+                } else {
+                    AppMode::OpenStudio
+                };
+            }
+        });
+        bitwig_checkbox(ui, &mut state.show_explorer, "Show File Browser", "ui_hk_browser");
+        ui.add_space(4.0);
+        bitwig_checkbox(ui, &mut state.show_dsp_rack, "Show Device Panel (F10)", "ui_hk_rack");
+        ui.add_space(4.0);
+        bitwig_checkbox(ui, &mut state.show_piano_roll, "Show Note Editor (F11)", "ui_hk_roll");
+    });
+
+    render_settings_section(ui, "Mouse", |ui| {
+        render_sub_row(ui, "Middle-button navigation", |ui| {
+            bitwig_segmented(ui, &mut s.middle_mouse_nav_idx, &["Pan", "Pan & Zoom"], "ui_mid_mouse");
+        });
+        ui.add_space(2.0);
+        bitwig_checkbox(ui, &mut s.absolute_mouse_mode, "Absolute mouse mode", "ui_abs_mouse");
+        ui.add_space(4.0);
+        bitwig_checkbox(ui, &mut s.reverse_zoom_direction, "Reverse zoom direction", "ui_rev_zoom");
+    });
+
+    render_settings_section_last(ui, "Transport", |ui| {
+        bitwig_checkbox(ui, &mut s.show_loop_region, "Show loop region", "ui_show_loop");
+    });
+}
+
+fn render_behavior_tab(ui: &mut Ui, state: &mut AppState) {
+    let s = &mut state.control_panel_state.settings;
+
+    render_settings_section(ui, "Update notifications", |ui| {
+        bitwig_checkbox(
+            ui,
+            &mut s.notify_early_access,
+            "Tell me about \"Early Access\" releases",
+            "beh_early",
+        );
+    });
+
+    render_settings_section(ui, "Open on start", |ui| {
+        bitwig_segmented(
+            ui,
+            &mut s.open_on_start_idx,
+            &["Dashboard", "New Project", "Last Project"],
+            "beh_open_start",
+        );
+    });
+
+    render_settings_section(ui, "Template", |ui| {
+        bitwig_checkbox(
+            ui,
+            &mut s.use_template_new_project,
+            "Use a template for new Projects",
+            "beh_use_tpl",
+        );
+    });
+
+    render_settings_section(ui, "Audio Import", |ui| {
+        let stretch_opts = ["Sync to Project", "Raw", "Repitch"];
+        let tempo_opts = ["Detect Tempo Changes", "Constant Tempo", "Off"];
+        let start_opts = ["Sample Start", "First Transient"];
+        render_sub_row(ui, "Stretch behavior", |ui| {
+            if let Some(i) = bitwig_dropdown(ui, stretch_opts[s.stretch_behavior_idx], &stretch_opts, ui.available_width(), "beh_stretch") {
+                s.stretch_behavior_idx = i;
+            }
+        });
+        render_sub_row(ui, "Tempo analysis", |ui| {
+            if let Some(i) = bitwig_dropdown(ui, tempo_opts[s.tempo_analysis_idx], &tempo_opts, ui.available_width(), "beh_tempo") {
+                s.tempo_analysis_idx = i;
+            }
+        });
+        render_sub_row(ui, "Start clip from:", |ui| {
+            if let Some(i) = bitwig_dropdown(ui, start_opts[s.start_clip_from_idx], &start_opts, ui.available_width(), "beh_clip_start") {
+                s.start_clip_from_idx = i;
+            }
+        });
+    });
+
+    render_settings_section(ui, "Defaults", |ui| {
+        let imp_modes = ["Stretch HD", "Stretch", "Elastique", "Raw"];
+        let rec_modes = ["Stretch", "Stretch HD", "Raw"];
+        render_sub_row(ui, "New track volume", |ui| {
+            ui.horizontal(|ui| {
+                bitwig_value_pill(ui, &format!("{:.1} dB", s.new_track_volume_db), 64.0);
+                let (m, _) = ui.allocate_exact_size(vec2(18.0, 20.0), Sense::hover());
+                if paint_bitwig_button(ui, m, "-", ("beh_vol_m", 0)) {
+                    s.new_track_volume_db = (s.new_track_volume_db - 1.0).max(-60.0);
+                }
+                let (p, _) = ui.allocate_exact_size(vec2(18.0, 20.0), Sense::hover());
+                if paint_bitwig_button(ui, p, "+", ("beh_vol_p", 0)) {
+                    s.new_track_volume_db = (s.new_track_volume_db + 1.0).min(6.0);
+                }
+            });
+        });
+        render_sub_row(ui, "Import / processing stretch mode", |ui| {
+            if let Some(i) = bitwig_dropdown(ui, imp_modes[s.import_stretch_mode_idx], &imp_modes, ui.available_width(), "beh_imp_mode") {
+                s.import_stretch_mode_idx = i;
+            }
+        });
+        render_sub_row(ui, "Record / bounce stretch mode", |ui| {
+            if let Some(i) = bitwig_dropdown(ui, rec_modes[s.record_stretch_mode_idx], &rec_modes, ui.available_width(), "beh_rec_mode") {
+                s.record_stretch_mode_idx = i;
+            }
+        });
+    });
+
+    render_settings_section(ui, "Fades", |ui| {
+        render_sub_row(ui, "Default fade length", |ui| {
+            ui.horizontal(|ui| {
+                bitwig_value_pill(ui, &format!("{:.1} ms", s.default_fade_ms), 64.0);
+                let (m, _) = ui.allocate_exact_size(vec2(18.0, 20.0), Sense::hover());
+                if paint_bitwig_button(ui, m, "-", ("beh_fade_m", 0)) {
+                    s.default_fade_ms = (s.default_fade_ms - 1.0).max(0.0);
+                }
+                let (p, _) = ui.allocate_exact_size(vec2(18.0, 20.0), Sense::hover());
+                if paint_bitwig_button(ui, p, "+", ("beh_fade_p", 0)) {
+                    s.default_fade_ms = (s.default_fade_ms + 1.0).min(100.0);
+                }
+            });
+        });
+        bitwig_checkbox(
+            ui,
+            &mut s.auto_create_fades,
+            "Automatically create fades on audio clip/event edits",
+            "beh_auto_fade",
+        );
+    });
+
+    render_settings_section(ui, "Sequencer", |ui| {
+        render_sub_row(ui, "Latency", |ui| {
+            bitwig_value_pill(ui, &format!("{} ms", s.sequencer_latency_ms), 64.0);
+        });
+    });
+
+    render_settings_section(ui, "Device", |ui| {
+        bitwig_checkbox(
+            ui,
+            &mut s.floating_windows_follow_track,
+            "Floating windows follow current track",
+            "beh_float_follow",
+        );
+    });
+
+    render_settings_section(ui, "Solo", |ui| {
+        bitwig_checkbox(ui, &mut s.exclusive_solo, "Exclusive Solo", "beh_excl_solo");
+    });
+
+    render_settings_section(ui, "Select tracks when", |ui| {
+        bitwig_checkbox(ui, &mut s.select_track_arranger, "Selecting clips on Arranger Timeline", "beh_sel_arr");
+        ui.add_space(4.0);
+        bitwig_checkbox(ui, &mut s.select_track_launcher, "Selecting clips in Clip Launcher", "beh_sel_lch");
+    });
+
+    render_settings_section(ui, "Set play start marker when", |ui| {
+        bitwig_checkbox(ui, &mut s.set_play_start_arranger, "Selecting clips / time on Arranger", "beh_play_start");
+    });
+
+    render_settings_section_last(ui, "Resume Playback", |ui| {
+        bitwig_checkbox(ui, &mut s.note_chase, "Note Chase", "beh_note_chase");
+    });
+}
+
+fn render_audio_settings(ui: &mut Ui, state: &mut AppState) {
+    let s = &mut state.control_panel_state.settings;
+
+    ui.label(
+        RichText::new("Audio System")
+            .size(12.0)
+            .strong()
+            .color(Color32::from_rgb(0xE0, 0xE0, 0xE0)),
+    );
+    ui.add_space(6.0);
+
+    let driver_names = ["HikaruNative", "PipeWire", "JACK", "ALSA", "PulseAudio"];
+    let driver_idx = match state.audio_settings_state.selected_backend {
+        AudioBackend::HikaruNative => 0,
+        AudioBackend::PipeWire => 1,
+        AudioBackend::Jack => 2,
+        AudioBackend::Alsa => 3,
+        AudioBackend::PulseAudio => 4,
+    };
+    render_two_col_row(ui, "Driver model", |ui| {
+        if let Some(i) = bitwig_dropdown(ui, driver_names[driver_idx], &driver_names, ui.available_width(), "aud_driver") {
+            state.audio_settings_state.selected_backend = match i {
+                0 => AudioBackend::HikaruNative,
+                1 => AudioBackend::PipeWire,
+                2 => AudioBackend::Jack,
+                3 => AudioBackend::Alsa,
+                _ => AudioBackend::PulseAudio,
+            };
+        }
+    });
+
+    render_two_col_row(ui, "Selected Device(s)", |ui| {
+        let devs = state.audio_settings_state.available_devices.clone();
+        let refs: Vec<&str> = devs.iter().map(|d| d.as_str()).collect();
+        let current = state.audio_settings_state.selected_device.clone();
+        if let Some(i) = bitwig_dropdown(ui, &current, &refs, ui.available_width(), "aud_device") {
+            if let Some(sel) = devs.get(i) {
+                state.audio_settings_state.selected_device = sel.clone();
+            }
+        }
+    });
+
+    render_two_col_row(ui, "Name", |ui| {
+        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::hover());
+        ui.painter().rect_filled(r, CornerRadius::same(2), hex(0x232323));
+        ui.painter().text(
+            pos2(r.min.x + 8.0, r.center().y),
+            Align2::LEFT_CENTER,
+            &state.audio_settings_state.selected_device,
+            egui::FontId::proportional(11.5),
+            Color32::from_rgb(0xD8, 0xD8, 0xD8),
+        );
+    });
+
+    let sr_opts = ["44100 Hz", "48000 Hz", "88200 Hz", "96000 Hz", "176400 Hz", "192000 Hz"];
+    let sr_vals = [44100u32, 48000, 88200, 96000, 176400, 192000];
+    let sr_cur = format!("{} Hz", state.audio_settings_state.sample_rate);
+    render_two_col_row(ui, "Sample rate", |ui| {
+        if let Some(i) = bitwig_dropdown(ui, &sr_cur, &sr_opts, ui.available_width(), "aud_sr") {
+            state.audio_settings_state.sample_rate = sr_vals[i];
+        }
+    });
+
+    render_two_col_row(ui, "Block size", |ui| {
+        ui.horizontal(|ui| {
+            let (auto_rect, _) = ui.allocate_exact_size(vec2(38.0, 28.0), Sense::hover());
+            if paint_bitwig_toggle_button(ui, auto_rect, "auto", s.block_size_auto, "aud_blk_auto") {
+                s.block_size_auto = !s.block_size_auto;
+            }
+            ui.add_space(6.0);
+            ui.vertical(|ui| {
+                let buf_sizes = [64u32, 128, 256, 512, 1024, 2048];
+                let mut idx_f = buf_sizes
+                    .iter()
+                    .position(|&b| b == state.audio_settings_state.buffer_size)
+                    .unwrap_or(1) as f32;
+                let w = ui.available_width();
+                let (sl_rect, resp) = ui.allocate_exact_size(vec2(w, 12.0), Sense::click_and_drag());
+                ui.painter().rect_filled(sl_rect, CornerRadius::same(2), DASH_SEARCH_BG);
+                let norm = idx_f / (buf_sizes.len() - 1) as f32;
+                let thumb_x = sl_rect.min.x + norm * sl_rect.width();
+                ui.painter().line_segment(
+                    [pos2(thumb_x, sl_rect.min.y), pos2(thumb_x, sl_rect.max.y)],
+                    Stroke::new(3.0_f32, DASH_ORANGE),
+                );
+                if (resp.clicked() || resp.dragged()) && sl_rect.width() > 1.0 {
+                    if let Some(pos) = resp.interact_pointer_pos() {
+                        let t = ((pos.x - sl_rect.min.x) / sl_rect.width()).clamp(0.0, 1.0);
+                        let new_idx = (t * (buf_sizes.len() - 1) as f32).round() as usize;
+                        idx_f = new_idx as f32;
+                        state.audio_settings_state.buffer_size = buf_sizes[new_idx];
+                        s.block_size_auto = false;
+                    }
+                }
+                let _ = idx_f;
+                let latency_ms = (state.audio_settings_state.buffer_size as f32
+                    / state.audio_settings_state.sample_rate.max(1) as f32)
+                    * 1000.0;
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.label(
+                        RichText::new(format!(
+                            "{} samples / {:.2} ms",
+                            state.audio_settings_state.buffer_size, latency_ms
+                        ))
+                        .size(11.0)
+                        .color(DASH_ORANGE),
+                    );
+                });
+            });
+        });
+    });
+
+    render_two_col_row(ui, "Recording offset", |ui| {
+        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::hover());
+        ui.painter().rect_filled(r, CornerRadius::same(2), hex(0x232323));
+        let off_ms = (s.recording_offset_samples as f32 / state.audio_settings_state.sample_rate.max(1) as f32) * 1000.0;
+        ui.painter().text(
+            pos2(r.max.x - 8.0, r.center().y),
+            Align2::RIGHT_CENTER,
+            format!("{} samples / {:.2} ms", s.recording_offset_samples, off_ms),
+            egui::FontId::proportional(11.0),
+            DASH_ORANGE,
+        );
+    });
+
+    ui.add_space(10.0);
+    // Outputs table estilo Bitwig
+    ui.vertical_centered(|ui| {
+        ui.label(RichText::new("Outputs").size(11.5).strong().color(TEXT_PRIMARY));
+    });
+    ui.add_space(4.0);
+    Frame::NONE
+        .fill(DASH_LIST_BG)
+        .stroke(Stroke::new(1.0_f32, DASH_SECTION_LINE))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            let (hdr_rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::hover());
+            ui.painter().rect_filled(hdr_rect, 0.0, hex(0x252525));
+            ui.painter().text(
+                pos2(hdr_rect.min.x + 8.0, hdr_rect.center().y),
+                Align2::LEFT_CENTER,
+                "Stereo",
+                egui::FontId::proportional(11.0),
+                TEXT_MUTED,
+            );
+            ui.painter().text(
+                pos2(hdr_rect.center().x + 6.0, hdr_rect.center().y),
+                Align2::LEFT_CENTER,
+                "Mono",
+                egui::FontId::proportional(11.0),
+                TEXT_MUTED,
+            );
+            let (row_rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::hover());
+            ui.painter().text(
+                pos2(row_rect.min.x + 8.0, row_rect.center().y),
+                Align2::LEFT_CENTER,
+                "Left/Right",
+                egui::FontId::proportional(11.5),
+                TEXT_PRIMARY,
+            );
+            ui.painter().text(
+                pos2(row_rect.center().x + 6.0, row_rect.center().y - 7.0),
+                Align2::LEFT_CENTER,
+                "Left",
+                egui::FontId::proportional(11.0),
+                TEXT_PRIMARY,
+            );
+            ui.painter().text(
+                pos2(row_rect.center().x + 6.0, row_rect.center().y + 7.0),
+                Align2::LEFT_CENTER,
+                "Right",
+                egui::FontId::proportional(11.0),
+                TEXT_PRIMARY,
+            );
+        });
 
     ui.add_space(12.0);
-    let latency_ms = (state.audio_settings_state.buffer_size as f32
-        / state.audio_settings_state.sample_rate.max(1) as f32)
-        * 1000.0;
+    ui.label(RichText::new("Named Audio Busses").size(11.5).strong().color(TEXT_PRIMARY));
+    ui.add_space(6.0);
+    ui.columns(2, |cols| {
+        cols[0].vertical_centered(|ui| {
+            ui.label(RichText::new("Inputs").size(11.0).strong().color(TEXT_MUTED));
+            ui.label(RichText::new("+").size(14.0).color(TEXT_MUTED));
+        });
+        cols[1].vertical_centered(|ui| {
+            ui.label(RichText::new("Outputs").size(11.0).strong().color(TEXT_MUTED));
+            ui.label(RichText::new("+").size(14.0).color(TEXT_MUTED));
+        });
+    });
+}
+
+fn render_recording_tab(ui: &mut Ui, state: &mut AppState) {
+    let s = &mut state.control_panel_state.settings;
+
+    render_settings_section(ui, "Recording", |ui| {
+        bitwig_checkbox(ui, &mut s.start_transport_on_record, "Start transport on record", "rec_start_tr");
+        ui.add_space(4.0);
+        bitwig_checkbox(ui, &mut s.write_automation_on_record, "Write automation on record", "rec_write_auto");
+        ui.add_space(4.0);
+        bitwig_checkbox(ui, &mut s.audio_latency_compensation, "Audio recording latency compensation", "rec_lat_comp");
+    });
+
+    render_settings_section(ui, "Auto-arm", |ui| {
+        bitwig_checkbox(ui, &mut s.auto_arm_instrument, "Instrument tracks", "rec_arm_inst");
+        ui.add_space(4.0);
+        bitwig_checkbox(ui, &mut s.auto_arm_audio, "Audio tracks", "rec_arm_aud");
+    });
+
+    render_settings_section(ui, "Pre-roll", |ui| {
+        bitwig_segmented(ui, &mut s.pre_roll_idx, &["None", "1", "2", "4"], "rec_preroll");
+        ui.add_space(6.0);
+        bitwig_checkbox(ui, &mut s.metronome_during_preroll, "Play metronome during pre-roll", "rec_metro");
+    });
+
+    render_settings_section(ui, "Record quantization", |ui| {
+        bitwig_segmented(ui, &mut s.record_quantization_idx, &["Off", "1/32", "1/16", "1/8", "1/4"], "rec_quant");
+        ui.add_space(6.0);
+        bitwig_checkbox(ui, &mut s.quantize_note_length, "Quantize note length", "rec_quant_len");
+    });
+
+    render_settings_section_last(ui, "Created Audio", |ui| {
+        let res_opts = ["16-bit", "24-bit", "32-bit float"];
+        render_sub_row(ui, "Recording Resolution", |ui| {
+            if let Some(i) = bitwig_dropdown(ui, res_opts[s.recording_resolution_idx], &res_opts, ui.available_width(), "rec_res") {
+                s.recording_resolution_idx = i;
+            }
+        });
+        render_sub_row(ui, "Bounce Resolution", |ui| {
+            if let Some(i) = bitwig_dropdown(ui, res_opts[s.bounce_resolution_idx], &res_opts, ui.available_width(), "rec_bnc_res") {
+                s.bounce_resolution_idx = i;
+            }
+        });
+    });
+}
+
+fn render_controllers_tab(ui: &mut Ui, state: &mut AppState) {
+    let s = &mut state.control_panel_state.settings;
+
+    render_settings_section(ui, "Takeover mode", |ui| {
+        let opts = ["Immediate", "Catch", "Relative scaling"];
+        if let Some(i) = bitwig_dropdown(ui, opts[s.takeover_mode_idx], &opts, ui.available_width(), "ctrl_takeover") {
+            s.takeover_mode_idx = i;
+        }
+    });
+
+    render_settings_section_last(ui, "Controllers", |ui| {
+        if s.configured_controllers.is_empty() {
+            ui.label(
+                RichText::new("No MIDI controllers added yet.")
+                    .size(11.0)
+                    .color(TEXT_MUTED),
+            );
+            ui.add_space(6.0);
+        } else {
+            for (idx, ctrl) in s.configured_controllers.clone().iter().enumerate() {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(ctrl).size(11.5).color(TEXT_PRIMARY));
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        let (rm_rect, _) = ui.allocate_exact_size(vec2(54.0, 20.0), Sense::hover());
+                        if paint_bitwig_button(ui, rm_rect, "Remove", ("ctrl_rm", idx)) {
+                            s.configured_controllers.remove(idx);
+                        }
+                    });
+                });
+                ui.add_space(4.0);
+            }
+        }
+        let (add_rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::hover());
+        if paint_bitwig_button(ui, add_rect, "+ Add Controller", ("ctrl_add", 0)) {
+            let n = s.configured_controllers.len() + 1;
+            s.configured_controllers.push(format!("Generic MIDI Keyboard #{n}"));
+        }
+    });
+}
+
+fn render_synchronization_tab(ui: &mut Ui, state: &mut AppState) {
+    let s = &mut state.control_panel_state.settings;
+
+    render_settings_section(ui, "Transport Sync (IN)", |ui| {
+        render_sub_row(ui, "Sync method", |ui| {
+            bitwig_segmented(ui, &mut s.sync_method_idx, &["Off", "MIDI Clock", "Ableton Link"], "sync_method");
+        });
+        if s.sync_method_idx == 1 {
+            let inputs = ["None", "All MIDI Inputs", "Virtual MIDI Port"];
+            render_sub_row(ui, "MIDI Input", |ui| {
+                if let Some(i) = bitwig_dropdown(ui, inputs[s.midi_clock_input_idx], &inputs, ui.available_width(), "sync_midi_in") {
+                    s.midi_clock_input_idx = i;
+                }
+            });
+        } else if s.sync_method_idx == 2 {
+            ui.add_space(4.0);
+            bitwig_checkbox(
+                ui,
+                &mut s.ableton_link_start_stop,
+                "Use Ableton Link Start and Stop Synchronization",
+                "sync_link_ss",
+            );
+            ui.add_space(4.0);
+            render_sub_row(ui, "Ableton Link Offset", |ui| {
+                bitwig_value_pill(ui, &format!("{} ms", s.ableton_link_offset_ms), 64.0);
+            });
+        }
+    });
+
+    render_settings_section_last(ui, "MIDI Sync (OUT)", |ui| {
+        let rates = ["24 FPS", "25 FPS", "29 FPS", "30 FPS"];
+        render_sub_row(ui, "MTC Rate", |ui| {
+            if let Some(i) = bitwig_dropdown(ui, rates[s.mtc_rate_idx], &rates, 110.0, "sync_mtc") {
+                s.mtc_rate_idx = i;
+            }
+        });
+    });
+}
+
+fn render_locations_tab(ui: &mut Ui, state: &mut AppState) {
+    let s = &mut state.control_panel_state.settings;
+
+    render_settings_section(ui, "My Projects", |ui| {
+        ui.label(RichText::new("Location where your own projects get saved to by default").size(10.5).color(TEXT_MUTED));
+        ui.add_space(3.0);
+        bitwig_path_row(ui, &mut s.projects_path, "loc_proj");
+    });
+
+    render_settings_section(ui, "My Library", |ui| {
+        ui.label(RichText::new("Location where your own content gets saved to by default").size(10.5).color(TEXT_MUTED));
+        ui.add_space(3.0);
+        bitwig_path_row(ui, &mut s.library_path, "loc_lib");
+    });
+
+    render_settings_section(ui, "Downloaded Packages", |ui| {
+        ui.label(RichText::new("Location where Packages are installed").size(10.5).color(TEXT_MUTED));
+        ui.add_space(3.0);
+        bitwig_path_row(ui, &mut s.packages_path, "loc_pkg");
+    });
+
+    render_settings_section(ui, "Sound Content Locations", |ui| {
+        let mut remove_idx = None;
+        for (idx, p) in s.sound_locations.iter().enumerate() {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(p).size(11.0).color(TEXT_PRIMARY));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let (x_rect, _) = ui.allocate_exact_size(vec2(20.0, 18.0), Sense::hover());
+                    if paint_bitwig_button(ui, x_rect, "×", ("loc_snd_rm", idx)) {
+                        remove_idx = Some(idx);
+                    }
+                });
+            });
+        }
+        if let Some(i) = remove_idx {
+            s.sound_locations.remove(i);
+        }
+        ui.add_space(4.0);
+        let (add_rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::hover());
+        if paint_bitwig_button(ui, add_rect, "+ Add Location", ("loc_snd_add", 0)) {
+            if let Some(folder) = rfd::FileDialog::new().pick_folder() {
+                s.sound_locations.push(folder.display().to_string());
+            }
+        }
+    });
+
+    render_settings_section(ui, "Plug-in Locations", |ui| {
+        let mut custom = state.plugin_settings_state.custom_paths.clone();
+        if custom.is_empty() {
+            for p in ["~/.clap", "~/.vst", "~/.vst3", "/usr/lib/vst", "/usr/lib/vst3", "/usr/lib/clap"] {
+                ui.label(RichText::new(p).size(11.0).color(TEXT_PRIMARY));
+            }
+        } else {
+            for p in &custom {
+                ui.label(RichText::new(p).size(11.0).color(TEXT_PRIMARY));
+            }
+        }
+        ui.add_space(4.0);
+        let (add_rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::hover());
+        if paint_bitwig_button(ui, add_rect, "+ Add Location", ("loc_plg_add", 0)) {
+            if let Some(folder) = rfd::FileDialog::new().pick_folder() {
+                custom.push(folder.display().to_string());
+                state.plugin_settings_state.custom_paths = custom;
+            }
+        }
+        ui.add_space(8.0);
+        ui.label(RichText::new("Plug-ins to show in Browser").size(10.5).color(TEXT_MUTED));
+        ui.add_space(3.0);
+        bitwig_segmented(ui, &mut s.browser_plugins_mode_idx, &["All plug-ins", "Preferred formats"], "loc_plg_show");
+        ui.add_space(6.0);
+        bitwig_checkbox(ui, &mut s.prefer_clap, "Prefer CLAP over VST (when available)", "loc_pref_clap");
+        ui.add_space(3.0);
+        bitwig_checkbox(ui, &mut s.prefer_vst3, "Prefer VST 3 over VST 2 (when available)", "loc_pref_vst3");
+        ui.add_space(3.0);
+        bitwig_checkbox(ui, &mut s.prefer_64bit, "Prefer 64 bit over 32 bit (when available)", "loc_pref_64");
+    });
+
+    render_settings_section(ui, "My Controller Scripts", |ui| {
+        ui.label(RichText::new("Location where your controller scripts are").size(10.5).color(TEXT_MUTED));
+        ui.add_space(3.0);
+        bitwig_path_row(ui, &mut s.controller_scripts_path, "loc_ctrl");
+    });
+
+    render_settings_section_last(ui, "Audio Analysis Cache", |ui| {
+        ui.label(RichText::new("Location of extracted audio files and overview data").size(10.5).color(TEXT_MUTED));
+        ui.add_space(3.0);
+        bitwig_path_row(ui, &mut s.audio_cache_path, "loc_cache");
+        ui.add_space(6.0);
+        render_sub_row(ui, "Max cache size", |ui| {
+            bitwig_value_pill(ui, "9.77 GB", 64.0);
+        });
+        render_sub_row(ui, "Minimum free space", |ui| {
+            bitwig_value_pill(ui, "4.88 GB", 64.0);
+        });
+    });
+}
+
+fn render_plugins_settings_tab(ui: &mut Ui, state: &mut AppState) {
+    let s = &mut state.control_panel_state.settings;
+
+    ui.label(RichText::new("Plug-in Hosting Mode").size(12.0).strong().color(TEXT_PRIMARY));
+    ui.add_space(6.0);
+
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Least resources").size(10.5).color(TEXT_MUTED));
+        let w = (ui.available_width() - 75.0).max(60.0);
+        let (arrow_rect, _) = ui.allocate_exact_size(vec2(w, 14.0), Sense::hover());
+        let y = arrow_rect.center().y;
+        ui.painter().line_segment(
+            [pos2(arrow_rect.min.x + 6.0, y), pos2(arrow_rect.max.x - 6.0, y)],
+            Stroke::new(1.2_f32, TEXT_MUTED),
+        );
+        ui.label(RichText::new("Most safe").size(10.5).color(TEXT_MUTED));
+    });
+
+    ui.add_space(4.0);
+    let modes = ["with Hikaru", "Together", "by Vendor", "by Plug-in", "Individually"];
+    bitwig_segmented(ui, &mut s.plugin_hosting_mode_idx, &modes, "plg_host_mode");
+    ui.add_space(6.0);
+
+    let desc = match s.plugin_hosting_mode_idx {
+        0 => "Plug-ins are loaded within the audio engine. This requires the least memory, but any single plug-in can crash all audio.",
+        1 => "Plug-ins are sandboxed together, separating them from the audio engine.",
+        2 => "Individual sandboxes are created for each plug-in manufacturer. (This can be necessary when plug-ins need to communicate with one another.)",
+        3 => "Individual sandboxes are created for each plug-in used. When a plug-in is used multiple times, its instances are sandboxed together, sometimes reducing the required memory.",
+        _ => "Individual sandboxes are created for each instance of each plug-in used. This is the most memory-intensive option, but the safest.",
+    };
+    ui.label(RichText::new(desc).size(11.0).italics().color(TEXT_MUTED));
+
+    ui.add_space(12.0);
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Per Plug-in Overrides").size(12.0).strong().color(TEXT_PRIMARY));
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let scan_label = if state.plugin_settings_state.is_scanning {
+                "Scanning..."
+            } else {
+                "Rescan Plug-ins"
+            };
+            let (btn_rect, _) = ui.allocate_exact_size(vec2(116.0, 22.0), Sense::hover());
+            if paint_bitwig_button(ui, btn_rect, scan_label, ("plg_set_rescan", 0)) {
+                state.plugin_settings_state.start_scan();
+            }
+        });
+    });
     ui.label(
-        RichText::new(format!("Estimated output latency: {:.2} ms", latency_ms))
-            .size(11.5)
+        RichText::new("Selected plug-ins in this list will be hosted \"Individually\":")
+            .size(11.0)
             .color(TEXT_MUTED),
     );
+    ui.add_space(6.0);
+
+    render_search_bar(ui, &mut s.plugin_override_search, ui.available_width());
+    ui.add_space(4.0);
+
+    Frame::NONE
+        .fill(DASH_LIST_BG)
+        .stroke(Stroke::new(1.0_f32, DASH_SECTION_LINE))
+        .inner_margin(6.0)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ScrollArea::vertical()
+                .id_salt("plg_overrides_scroll")
+                .max_height(190.0)
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    let q = s.plugin_override_search.trim().to_lowercase();
+                    let plugins = &state.plugin_settings_state.discovered_plugins;
+                    if plugins.is_empty() {
+                        ui.label(
+                            RichText::new("No external plug-ins scanned yet. Click \"Rescan Plug-ins\" above.")
+                                .size(11.0)
+                                .color(TEXT_MUTED),
+                        );
+                    } else {
+                        for (idx, p) in plugins.iter().enumerate() {
+                            if !q.is_empty() && !p.name.to_lowercase().contains(&q) {
+                                continue;
+                            }
+                            let label = format!("{} ({:?})", p.name, p.format);
+                            let mut is_overridden = s.plugin_overrides.contains(&p.id);
+                            let chk_id = format!("plg_ovr_{idx}");
+                            if bitwig_checkbox(ui, &mut is_overridden, &label, &chk_id) {
+                                if is_overridden {
+                                    s.plugin_overrides.push(p.id.clone());
+                                } else {
+                                    s.plugin_overrides.retain(|id| id != &p.id);
+                                }
+                            }
+                            ui.add_space(3.0);
+                        }
+                    }
+                });
+        });
+
+    ui.add_space(8.0);
+    ui.label(
+        RichText::new("To manage the plug-ins known to Hikaru, go to Plug-in Locations on the Locations page.")
+            .size(10.5)
+            .color(TEXT_MUTED),
+    );
+    ui.add_space(6.0);
+    ui.vertical_centered(|ui| {
+        let err_count = state.plugin_settings_state.scan_errors.len();
+        let lbl = if err_count > 0 {
+            format!("Show plug-in errors ({err_count})")
+        } else {
+            "Show plug-in errors".to_string()
+        };
+        let (btn_rect, _) = ui.allocate_exact_size(vec2(148.0, 24.0), Sense::hover());
+        if paint_bitwig_button(ui, btn_rect, &lbl, ("plg_show_err", 0)) {
+            s.show_plugin_errors_modal = !s.show_plugin_errors_modal;
+        }
+    });
+    if s.show_plugin_errors_modal && !state.plugin_settings_state.scan_errors.is_empty() {
+        ui.add_space(6.0);
+        for err in &state.plugin_settings_state.scan_errors {
+            ui.label(RichText::new(err).size(10.5).color(ACCENT_ORANGE));
+        }
+    }
 }
 
 fn render_plugins_tab(ui: &mut Ui, state: &mut AppState) {
@@ -888,39 +1830,8 @@ fn render_mcp_tab(ui: &mut Ui, state: &mut AppState) {
     crate::views::mcp_port_settings::render_embedded(ui, state);
 }
 
-fn render_interface_tab(ui: &mut Ui, state: &mut AppState) {
-    render_section_title(ui, "Interface & Workspace");
-    ui.add_space(10.0);
-
-    let mode_str = match state.mode {
-        AppMode::OpenLive => "OpenLive (Session Matrix)",
-        AppMode::OpenStudio => "OpenStudio (Linear Arranger)",
-    };
-    if render_setting_row(ui, "Active Mode", mode_str, ("ui_mode", 0)) {
-        state.mode = match state.mode {
-            AppMode::OpenLive => AppMode::OpenStudio,
-            AppMode::OpenStudio => AppMode::OpenLive,
-        };
-    }
-
-    let browser_str = if state.show_explorer { "Visible" } else { "Hidden" };
-    if render_setting_row(ui, "File Browser", browser_str, ("ui_browser", 1)) {
-        state.show_explorer = !state.show_explorer;
-    }
-
-    let rack_str = if state.show_dsp_rack { "Visible" } else { "Hidden" };
-    if render_setting_row(ui, "Device Panel (F10)", rack_str, ("ui_rack", 2)) {
-        state.show_dsp_rack = !state.show_dsp_rack;
-    }
-
-    let roll_str = if state.show_piano_roll { "Visible" } else { "Hidden" };
-    if render_setting_row(ui, "Note Editor (F11)", roll_str, ("ui_roll", 3)) {
-        state.show_piano_roll = !state.show_piano_roll;
-    }
-}
-
 // =========================================================================
-// SUB-VISTAS DE HELP
+// SUB-VISTAS DE HELP & SHORTCUTS (ESTILO BITWIG)
 // =========================================================================
 
 fn render_about_tab(ui: &mut Ui) {
@@ -961,25 +1872,180 @@ fn render_about_tab(ui: &mut Ui) {
     );
 }
 
-fn render_shortcuts_tab(ui: &mut Ui) {
-    render_section_title(ui, "Keyboard Shortcuts");
-    ui.add_space(8.0);
-    let shortcuts = [
-        ("Space", "Play / Stop transport"),
-        ("Tab", "Switch between Arrange / Mix / Edit views"),
-        ("F9", "Toggle Session Matrix / Arranger View"),
-        ("F10", "Toggle Device Panel"),
-        ("F11", "Toggle Note Editor / Piano Roll"),
-        ("Esc", "Close Dashboard / Modal"),
+fn render_shortcuts_tab(ui: &mut Ui, state: &mut AppState) {
+    let s = &mut state.control_panel_state.settings;
+
+    render_two_col_row(ui, "Edit shortcuts for", |ui| {
+        bitwig_segmented(ui, &mut s.shortcuts_target_idx, &["Keyboard", "Controller"], "sc_target");
+    });
+
+    let mappings = ["Default keyboard mappings", "Custom mappings"];
+    render_two_col_row(ui, "Choose mappings", |ui| {
+        if let Some(i) = bitwig_dropdown(ui, mappings[s.shortcuts_mapping_idx], &mappings, ui.available_width(), "sc_map") {
+            s.shortcuts_mapping_idx = i;
+        }
+    });
+
+    ui.add_space(4.0);
+    ui.columns(2, |cols| {
+        let w0 = cols[0].available_width();
+        render_search_bar_hint(
+            &mut cols[0],
+            &mut s.shortcuts_action_filter,
+            w0,
+            "Type to filter actions",
+            "sc_act_f",
+        );
+        let w1 = cols[1].available_width();
+        render_search_bar_hint(
+            &mut cols[1],
+            &mut s.shortcuts_key_filter,
+            w1,
+            "Press keyboard to filter",
+            "sc_key_f",
+        );
+    });
+    ui.add_space(6.0);
+
+    let categories: &[(&str, &[(&str, &str)])] = &[
+        (
+            "File",
+            &[
+                ("Close", "Ctrl+W"),
+                ("New From Template...", "Ctrl+Shift+N"),
+                ("New Project", "Ctrl+N"),
+                ("Open...", "Ctrl+O"),
+                ("Quit", "Ctrl+Q"),
+                ("Save", "Ctrl+S"),
+                ("Save as...", "Ctrl+Shift+S"),
+            ],
+        ),
+        (
+            "General",
+            &[
+                ("Play / Stop Transport", "Space"),
+                ("Switch Arrange / Mix / Edit", "Tab"),
+                ("Close Dashboard / Modal", "Esc"),
+            ],
+        ),
+        (
+            "Panel Management",
+            &[
+                ("Toggle Session Matrix / Arranger", "F9"),
+                ("Toggle Device Panel", "F10"),
+                ("Toggle Note Editor / Piano Roll", "F11"),
+            ],
+        ),
+        ("Editing", &[("Undo", "Ctrl+Z"), ("Redo", "Ctrl+Y"), ("Duplicate", "Ctrl+D")]),
+        ("Navigation", &[("Zoom In", "Ctrl++"), ("Zoom Out", "Ctrl+-")]),
+        ("Selection", &[("Select All", "Ctrl+A")]),
+        ("Arranger", &[("Split at Playhead", "Ctrl+E")]),
+        ("Mixer", &[("Toggle Mixer Panel", "M")]),
+        ("Detail Editor", &[("Toggle Detail Editor", "E")]),
     ];
-    for (key, desc) in shortcuts {
-        ui.horizontal(|ui| {
-            ui.allocate_ui_with_layout(vec2(90.0, 22.0), Layout::left_to_right(Align::Center), |ui| {
-                ui.label(RichText::new(key).size(11.5).strong().color(ACCENT_ORANGE));
-            });
-            ui.label(RichText::new(desc).size(11.5).color(TEXT_PRIMARY));
+
+    let act_q = s.shortcuts_action_filter.trim().to_lowercase();
+    let key_q = s.shortcuts_key_filter.trim().to_lowercase();
+
+    Frame::NONE
+        .fill(DASH_LIST_BG)
+        .stroke(Stroke::new(1.0_f32, DASH_SECTION_LINE))
+        .inner_margin(4.0)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ScrollArea::vertical()
+                .id_salt("sc_tree_scroll")
+                .max_height(310.0)
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    for (cat_idx, (cat_name, items)) in categories.iter().enumerate() {
+                        let filtered: Vec<(&str, &str)> = items
+                            .iter()
+                            .copied()
+                            .filter(|(a, k)| {
+                                (act_q.is_empty() || a.to_lowercase().contains(&act_q))
+                                    && (key_q.is_empty() || k.to_lowercase().contains(&key_q))
+                            })
+                            .collect();
+                        if (!act_q.is_empty() || !key_q.is_empty()) && filtered.is_empty() {
+                            continue;
+                        }
+
+                        let expanded = !act_q.is_empty()
+                            || !key_q.is_empty()
+                            || s.shortcuts_expanded_cats.iter().any(|c| c == cat_name);
+                        let (cat_rect, cat_resp) =
+                            ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::click());
+                        if cat_resp.hovered() {
+                            ui.painter().rect_filled(cat_rect, 0.0, DASH_ROW_HOVER);
+                            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                        }
+                        let arrow = if expanded { "v" } else { ">" };
+                        ui.painter().text(
+                            pos2(cat_rect.min.x + 8.0, cat_rect.center().y),
+                            Align2::LEFT_CENTER,
+                            format!("{arrow}  {cat_name}"),
+                            egui::FontId::proportional(11.5),
+                            TEXT_PRIMARY,
+                        );
+                        if cat_resp.clicked() {
+                            if expanded {
+                                s.shortcuts_expanded_cats.retain(|c| c != cat_name);
+                            } else {
+                                s.shortcuts_expanded_cats.push((*cat_name).to_string());
+                            }
+                        }
+
+                        if expanded {
+                            for (item_idx, (action, keybind)) in filtered.iter().enumerate() {
+                                let (row_rect, _) = ui.allocate_exact_size(
+                                    vec2(ui.available_width(), 22.0),
+                                    Sense::hover(),
+                                );
+                                ui.painter().text(
+                                    pos2(row_rect.min.x + 28.0, row_rect.center().y),
+                                    Align2::LEFT_CENTER,
+                                    *action,
+                                    egui::FontId::proportional(11.5),
+                                    Color32::from_rgb(0xD6, 0xD6, 0xD6),
+                                );
+                                // Keycap pill estilo Bitwig
+                                let galley = ui.painter().layout_no_wrap(
+                                    (*keybind).to_string(),
+                                    egui::FontId::proportional(10.5),
+                                    Color32::WHITE,
+                                );
+                                let cap_w = galley.size().x + 16.0;
+                                let cap_rect = Rect::from_min_size(
+                                    pos2(row_rect.min.x + 230.0, row_rect.center().y - 8.5),
+                                    vec2(cap_w, 17.0),
+                                );
+                                ui.painter().rect_filled(
+                                    cap_rect,
+                                    CornerRadius::same(3),
+                                    hex(0x464646),
+                                );
+                                ui.painter().text(
+                                    cap_rect.center(),
+                                    Align2::CENTER_CENTER,
+                                    *keybind,
+                                    egui::FontId::proportional(10.5),
+                                    Color32::WHITE,
+                                );
+                                let _ = (cat_idx, item_idx);
+                            }
+                        }
+                    }
+                });
         });
-    }
+
+    ui.add_space(8.0);
+    bitwig_checkbox(
+        ui,
+        &mut s.map_capslock_note_input,
+        "Map computer keyboard note input to Caps Lock key",
+        "sc_capslock",
+    );
 }
 
 // =========================================================================
@@ -1059,32 +2125,6 @@ fn render_project_row(
     paint_bitwig_button(ui, btn_rect, action_label, id_salt)
 }
 
-fn render_setting_row(
-    ui: &mut Ui,
-    label: &str,
-    value: &str,
-    id_salt: (&str, usize),
-) -> bool {
-    let row_h = 34.0;
-    let w = ui.available_width();
-    let (row_rect, _) = ui.allocate_exact_size(vec2(w, row_h), Sense::hover());
-
-    ui.painter().text(
-        pos2(row_rect.min.x + 2.0, row_rect.center().y),
-        Align2::LEFT_CENTER,
-        label,
-        egui::FontId::proportional(12.0),
-        TEXT_MUTED,
-    );
-
-    let btn_w = (w * 0.56).clamp(180.0, 320.0);
-    let btn_rect = Rect::from_center_size(
-        pos2(row_rect.max.x - btn_w * 0.5 - 4.0, row_rect.center().y),
-        vec2(btn_w, 24.0),
-    );
-    paint_bitwig_button(ui, btn_rect, value, id_salt)
-}
-
 fn paint_bitwig_button(ui: &mut Ui, rect: Rect, label: &str, id_salt: (&str, usize)) -> bool {
     let resp = ui.interact(rect, ui.id().with(id_salt), Sense::click());
     let fill = if resp.is_pointer_button_down_on() {
@@ -1116,4 +2156,440 @@ fn paint_bitwig_button(ui: &mut Ui, rect: Rect, label: &str, id_salt: (&str, usi
     }
 
     resp.clicked()
+}
+
+fn paint_bitwig_toggle_button(
+    ui: &mut Ui,
+    rect: Rect,
+    label: &str,
+    active: bool,
+    id_salt: &str,
+) -> bool {
+    let resp = ui.interact(rect, ui.id().with(("bw_tog", id_salt)), Sense::click());
+    let fill = if active {
+        DASH_ORANGE
+    } else if resp.hovered() {
+        DASH_BTN_HOVER
+    } else {
+        DASH_BTN_BG
+    };
+    let text_col = if active {
+        Color32::WHITE
+    } else {
+        Color32::from_rgb(0xE4, 0xE4, 0xE4)
+    };
+    ui.painter().rect(
+        rect,
+        CornerRadius::same(3),
+        fill,
+        Stroke::new(1.0_f32, if active { DASH_ORANGE } else { DASH_BTN_BORDER }),
+        StrokeKind::Inside,
+    );
+    ui.painter().text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        label,
+        egui::FontId::proportional(11.0),
+        text_col,
+    );
+    if resp.hovered() {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    resp.clicked()
+}
+
+fn render_settings_section(ui: &mut Ui, title: &str, body: impl FnOnce(&mut Ui)) {
+    render_settings_section_inner(ui, title, true, body);
+}
+
+fn render_settings_section_last(ui: &mut Ui, title: &str, body: impl FnOnce(&mut Ui)) {
+    render_settings_section_inner(ui, title, false, body);
+}
+
+fn render_settings_section_inner(
+    ui: &mut Ui,
+    title: &str,
+    with_divider: bool,
+    body: impl FnOnce(&mut Ui),
+) {
+    let w = ui.available_width();
+    let left_w = 175.0_f32.min(w * 0.32);
+    ui.horizontal_top(|ui| {
+        ui.allocate_ui_with_layout(
+            vec2(left_w, 22.0),
+            Layout::left_to_right(Align::Center),
+            |ui| {
+                ui.label(
+                    RichText::new(title)
+                        .size(11.5)
+                        .strong()
+                        .color(Color32::from_rgb(0xE0, 0xE0, 0xE0)),
+                );
+            },
+        );
+        ui.vertical(|ui| {
+            ui.set_width((w - left_w - 8.0).max(120.0));
+            body(ui);
+        });
+    });
+
+    if with_divider {
+        ui.add_space(7.0);
+        let (sep_rect, _) = ui.allocate_exact_size(vec2(w, 1.0), Sense::hover());
+        ui.painter().line_segment(
+            [sep_rect.left_center(), sep_rect.right_center()],
+            Stroke::new(1.0_f32, DASH_SECTION_LINE),
+        );
+        ui.add_space(7.0);
+    } else {
+        ui.add_space(6.0);
+    }
+}
+
+fn render_sub_row(ui: &mut Ui, label: &str, control: impl FnOnce(&mut Ui)) {
+    let w = ui.available_width();
+    let label_w = (w * 0.42).clamp(110.0, 185.0);
+    ui.horizontal(|ui| {
+        ui.allocate_ui_with_layout(
+            vec2(label_w, 24.0),
+            Layout::left_to_right(Align::Center),
+            |ui| {
+                ui.label(
+                    RichText::new(label)
+                        .size(11.5)
+                        .color(Color32::from_rgb(0xD2, 0xD2, 0xD2)),
+                );
+            },
+        );
+        ui.vertical(|ui| {
+            ui.set_width((w - label_w - 8.0).max(100.0));
+            control(ui);
+        });
+    });
+    ui.add_space(2.0);
+}
+
+fn render_two_col_row(ui: &mut Ui, label: &str, control: impl FnOnce(&mut Ui)) {
+    let w = ui.available_width();
+    let label_w = 175.0_f32.min(w * 0.32);
+    ui.horizontal(|ui| {
+        ui.allocate_ui_with_layout(
+            vec2(label_w, 24.0),
+            Layout::left_to_right(Align::Center),
+            |ui| {
+                ui.label(
+                    RichText::new(label)
+                        .size(11.5)
+                        .color(Color32::from_rgb(0xD2, 0xD2, 0xD2)),
+                );
+            },
+        );
+        ui.vertical(|ui| {
+            ui.set_width((w - label_w - 8.0).max(120.0));
+            control(ui);
+        });
+    });
+    ui.add_space(3.0);
+}
+
+fn bitwig_segmented(ui: &mut Ui, selected: &mut usize, options: &[&str], id_salt: &str) -> bool {
+    if options.is_empty() {
+        return false;
+    }
+    let w = ui.available_width().max(60.0);
+    let h = 22.0;
+    let (rect, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
+    let seg_w = w / options.len() as f32;
+    let mut changed = false;
+
+    ui.painter().rect(
+        rect,
+        CornerRadius::same(3),
+        DASH_BTN_BG,
+        Stroke::new(1.0_f32, hex(0x1C1C1C)),
+        StrokeKind::Inside,
+    );
+
+    for (idx, opt) in options.iter().enumerate() {
+        let seg_rect = Rect::from_min_size(
+            pos2(rect.min.x + idx as f32 * seg_w, rect.min.y),
+            vec2(seg_w, h),
+        );
+        let resp = ui.interact(seg_rect, ui.id().with(("bw_seg", id_salt, idx)), Sense::click());
+        let is_sel = *selected == idx;
+
+        let fill = if is_sel {
+            DASH_ORANGE
+        } else if resp.hovered() {
+            DASH_BTN_HOVER
+        } else {
+            DASH_BTN_BG
+        };
+        let cr = CornerRadius {
+            nw: if idx == 0 { 3 } else { 0 },
+            sw: if idx == 0 { 3 } else { 0 },
+            ne: if idx + 1 == options.len() { 3 } else { 0 },
+            se: if idx + 1 == options.len() { 3 } else { 0 },
+        };
+        ui.painter().rect_filled(seg_rect.shrink(0.5), cr, fill);
+
+        if idx > 0 {
+            ui.painter().line_segment(
+                [pos2(seg_rect.min.x, seg_rect.min.y + 1.0), pos2(seg_rect.min.x, seg_rect.max.y - 1.0)],
+                Stroke::new(1.0_f32, hex(0x1C1C1C)),
+            );
+        }
+
+        ui.painter().text(
+            seg_rect.center(),
+            Align2::CENTER_CENTER,
+            *opt,
+            egui::FontId::proportional(11.0),
+            if is_sel { Color32::WHITE } else { Color32::from_rgb(0xDC, 0xDC, 0xDC) },
+        );
+
+        if resp.hovered() {
+            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+        }
+        if resp.clicked() && *selected != idx {
+            *selected = idx;
+            changed = true;
+        }
+    }
+
+    changed
+}
+
+fn bitwig_checkbox(ui: &mut Ui, checked: &mut bool, label: &str, id_salt: &str) -> bool {
+    let w = ui.available_width().max(60.0);
+    let (rect, resp) = ui.allocate_exact_size(vec2(w, 20.0), Sense::click());
+    let _ = ui.id().with(("bw_chk", id_salt));
+    let center = pos2(rect.min.x + 8.0, rect.center().y);
+    let r = 6.5_f32;
+
+    if *checked {
+        ui.painter().circle_filled(center, r, DASH_ORANGE);
+        // Checkmark oscuro estilo Bitwig
+        ui.painter().line_segment(
+            [pos2(center.x - 3.2, center.y + 0.2), pos2(center.x - 0.8, center.y + 2.6)],
+            Stroke::new(1.6_f32, hex(0x1E1E1E)),
+        );
+        ui.painter().line_segment(
+            [pos2(center.x - 0.8, center.y + 2.6), pos2(center.x + 3.4, center.y - 2.4)],
+            Stroke::new(1.6_f32, hex(0x1E1E1E)),
+        );
+    } else {
+        ui.painter().circle(
+            center,
+            r,
+            hex(0x202020),
+            Stroke::new(1.0_f32, hex(0x525252)),
+        );
+    }
+
+    let text_col = if resp.hovered() {
+        Color32::WHITE
+    } else {
+        Color32::from_rgb(0xDC, 0xDC, 0xDC)
+    };
+    ui.painter().text(
+        pos2(rect.min.x + 21.0, rect.center().y),
+        Align2::LEFT_CENTER,
+        label,
+        egui::FontId::proportional(11.5),
+        text_col,
+    );
+
+    if resp.hovered() {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    if resp.clicked() {
+        *checked = !*checked;
+        true
+    } else {
+        false
+    }
+}
+
+fn bitwig_dropdown(
+    ui: &mut Ui,
+    current_label: &str,
+    options: &[&str],
+    width: f32,
+    id_salt: &str,
+) -> Option<usize> {
+    let popup_id = ui.id().with(("bw_dd_popup", id_salt));
+    let (rect, resp) = ui.allocate_exact_size(vec2(width.max(80.0), 22.0), Sense::click());
+
+    let fill = if resp.hovered() { DASH_BTN_HOVER } else { DASH_BTN_BG };
+    ui.painter().rect(
+        rect,
+        CornerRadius::same(3),
+        fill,
+        Stroke::new(1.0_f32, DASH_BTN_BORDER),
+        StrokeKind::Inside,
+    );
+
+    ui.painter().text(
+        pos2(rect.min.x + 8.0, rect.center().y),
+        Align2::LEFT_CENTER,
+        current_label,
+        egui::FontId::proportional(11.5),
+        Color32::from_rgb(0xE8, 0xE8, 0xE8),
+    );
+
+    // Triángulo ▾ a la derecha
+    let ax = rect.max.x - 11.0;
+    let ay = rect.center().y;
+    ui.painter().add(egui::Shape::convex_polygon(
+        vec![pos2(ax - 3.0, ay - 1.5), pos2(ax + 3.0, ay - 1.5), pos2(ax, ay + 2.5)],
+        Color32::from_rgb(0xB0, 0xB0, 0xB0),
+        Stroke::NONE,
+    ));
+
+    if resp.hovered() {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+
+    let mut is_open = ui.ctx().data(|d| d.get_temp::<bool>(popup_id)).unwrap_or(false);
+    if resp.clicked() {
+        is_open = !is_open;
+        ui.ctx().data_mut(|d| d.insert_temp(popup_id, is_open));
+    }
+
+    let mut chosen = None;
+    if is_open && !options.is_empty() {
+        let area_resp = Area::new(popup_id)
+            .order(Order::Tooltip)
+            .fixed_pos(pos2(rect.min.x, rect.max.y + 2.0))
+            .show(ui.ctx(), |ui| {
+                Frame::NONE
+                    .fill(hex(0x262626))
+                    .stroke(Stroke::new(1.0_f32, hex(0x4C4C4C)))
+                    .corner_radius(CornerRadius::same(3))
+                    .inner_margin(Margin::symmetric(2, 3))
+                    .show(ui, |ui| {
+                        ui.set_min_width(rect.width());
+                        ui.set_max_width(rect.width());
+                        for (idx, opt) in options.iter().enumerate() {
+                            let (item_rect, item_resp) = ui.allocate_exact_size(
+                                vec2(rect.width() - 4.0, 21.0),
+                                Sense::click(),
+                            );
+                            let is_cur = *opt == current_label;
+                            if item_resp.hovered() {
+                                ui.painter().rect_filled(item_rect, CornerRadius::same(2), DASH_ORANGE);
+                                ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                            } else if is_cur {
+                                ui.painter().rect_filled(item_rect, CornerRadius::same(2), hex(0x383838));
+                            }
+                            ui.painter().text(
+                                pos2(item_rect.min.x + 8.0, item_rect.center().y),
+                                Align2::LEFT_CENTER,
+                                *opt,
+                                egui::FontId::proportional(11.5),
+                                Color32::WHITE,
+                            );
+                            if item_resp.clicked() {
+                                chosen = Some(idx);
+                            }
+                        }
+                    });
+            });
+        if chosen.is_some()
+            || (!resp.clicked() && area_resp.response.clicked_elsewhere())
+        {
+            ui.ctx().data_mut(|d| d.insert_temp(popup_id, false));
+        }
+    }
+
+    chosen
+}
+
+fn bitwig_slider_box(
+    ui: &mut Ui,
+    value: &mut f32,
+    min: f32,
+    max: f32,
+    suffix: &str,
+    id_salt: &str,
+) {
+    let total_w = ui.available_width().max(100.0);
+    let box_w = 50.0;
+    let slider_w = (total_w - box_w - 6.0).max(40.0);
+    ui.horizontal(|ui| {
+        let (sl_rect, resp) = ui.allocate_exact_size(vec2(slider_w, 20.0), Sense::click_and_drag());
+        ui.painter().rect(
+            sl_rect,
+            CornerRadius::same(2),
+            DASH_SEARCH_BG,
+            Stroke::new(1.0_f32, DASH_SEARCH_BORDER),
+            StrokeKind::Inside,
+        );
+        let norm = ((*value - min) / (max - min).max(0.001)).clamp(0.0, 1.0);
+        let fill_w = norm * (sl_rect.width() - 2.0);
+        if fill_w > 1.0 {
+            let fill_rect = Rect::from_min_size(
+                pos2(sl_rect.min.x + 1.0, sl_rect.min.y + 1.0),
+                vec2(fill_w, sl_rect.height() - 2.0),
+            );
+            ui.painter().rect_filled(fill_rect, CornerRadius::same(1), hex(0x6E3E14));
+        }
+        let thumb_x = sl_rect.min.x + 1.0 + fill_w;
+        ui.painter().line_segment(
+            [pos2(thumb_x, sl_rect.min.y + 1.0), pos2(thumb_x, sl_rect.max.y - 1.0)],
+            Stroke::new(2.0_f32, DASH_ORANGE),
+        );
+        if (resp.clicked() || resp.dragged()) && sl_rect.width() > 2.0 {
+            if let Some(pos) = resp.interact_pointer_pos() {
+                let t = ((pos.x - sl_rect.min.x) / sl_rect.width()).clamp(0.0, 1.0);
+                *value = (min + t * (max - min)).round();
+            }
+        }
+        if resp.hovered() {
+            ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
+        }
+        let _ = id_salt;
+        bitwig_value_pill(ui, &format!("{}{}", *value as i32, suffix), box_w);
+    });
+}
+
+fn bitwig_value_pill(ui: &mut Ui, text: &str, width: f32) {
+    let (rect, _) = ui.allocate_exact_size(vec2(width, 20.0), Sense::hover());
+    ui.painter().rect(
+        rect,
+        CornerRadius::same(2),
+        DASH_PILL_BG,
+        Stroke::new(1.0_f32, hex(0x888888)),
+        StrokeKind::Inside,
+    );
+    ui.painter().text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        text,
+        egui::FontId::proportional(11.0),
+        DASH_PILL_TEXT,
+    );
+}
+
+fn bitwig_path_row(ui: &mut Ui, path: &mut String, id_salt: &str) {
+    let w = ui.available_width();
+    let btn_w = 24.0;
+    ui.horizontal(|ui| {
+        let (box_rect, _) = ui.allocate_exact_size(vec2((w - btn_w - 4.0).max(60.0), 22.0), Sense::hover());
+        ui.painter().rect_filled(box_rect, CornerRadius::same(2), hex(0x232323));
+        ui.painter().text(
+            pos2(box_rect.min.x + 8.0, box_rect.center().y),
+            Align2::LEFT_CENTER,
+            path.as_str(),
+            egui::FontId::proportional(11.0),
+            Color32::from_rgb(0xB8, 0xB8, 0xB8),
+        );
+        let (btn_rect, _) = ui.allocate_exact_size(vec2(btn_w, 22.0), Sense::hover());
+        if paint_bitwig_button(ui, btn_rect, "...", (id_salt, 0)) {
+            if let Some(folder) = rfd::FileDialog::new().pick_folder() {
+                *path = folder.display().to_string();
+            }
+        }
+    });
 }
