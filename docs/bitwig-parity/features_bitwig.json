@@ -37,11 +37,11 @@
   "summary": {
     "areas": 30,
     "features": 746,
-    "done": 391,
+    "done": 392,
     "in_progress": 19,
-    "planned": 336,
+    "planned": 335,
     "bugs": 1,
-    "parity_percent": 52
+    "parity_percent": 53
   },
   "areas": [
     {
@@ -4346,9 +4346,9 @@
         {
           "id": "sc-12",
           "name": "Project shortcuts",
-          "status": "planned",
-          "evidence": "",
-          "note": "Pending Bitwig reference screenshots."
+          "status": "done",
+          "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
+          "note": "Registered Project actions and default keybindings in Dashboard Settings -> Shortcuts."
         },
         {
           "id": "sc-13",
