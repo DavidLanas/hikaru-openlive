@@ -37,9 +37,9 @@
   "summary": {
     "areas": 30,
     "features": 746,
-    "done": 392,
+    "done": 393,
     "in_progress": 19,
-    "planned": 335,
+    "planned": 334,
     "bugs": 1,
     "parity_percent": 53
   },
@@ -4353,9 +4353,9 @@
         {
           "id": "sc-13",
           "name": "Clip Launcher shortcuts",
-          "status": "planned",
-          "evidence": "",
-          "note": "Pending Bitwig reference screenshots."
+          "status": "done",
+          "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
+          "note": "Registered Clip Launcher actions and default keybindings in Dashboard Settings -> Shortcuts."
         },
         {
           "id": "sc-14",
