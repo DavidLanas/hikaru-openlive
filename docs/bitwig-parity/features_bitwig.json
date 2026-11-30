@@ -37,9 +37,9 @@
   "summary": {
     "areas": 30,
     "features": 746,
-    "done": 388,
+    "done": 391,
     "in_progress": 19,
-    "planned": 339,
+    "planned": 336,
     "bugs": 1,
     "parity_percent": 52
   },
@@ -4325,23 +4325,23 @@
         {
           "id": "sc-09",
           "name": "Text Editing shortcuts",
-          "status": "planned",
-          "evidence": "",
-          "note": "Pending Bitwig reference screenshots."
+          "status": "done",
+          "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
+          "note": "Registered all 26 Text Editing actions and default keybindings in Dashboard Settings -> Shortcuts."
         },
         {
           "id": "sc-10",
           "name": "Search shortcuts",
-          "status": "planned",
-          "evidence": "",
-          "note": "Pending Bitwig reference screenshots."
+          "status": "done",
+          "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
+          "note": "Registered Search action (Invoke search-field action) in Dashboard Settings -> Shortcuts."
         },
         {
           "id": "sc-11",
           "name": "Zooming shortcuts",
-          "status": "planned",
-          "evidence": "",
-          "note": "Pending Bitwig reference screenshots."
+          "status": "done",
+          "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
+          "note": "Registered all 8 Zooming actions and default keybindings in Dashboard Settings -> Shortcuts."
         },
         {
           "id": "sc-12",

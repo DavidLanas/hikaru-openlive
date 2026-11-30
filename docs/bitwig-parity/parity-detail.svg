@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="7702.0" viewBox="0 0 1400 7702.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="Hikaru OpenLive vs Bitwig Studio 5.3.13: every tracked feature by area, 388 of 746 done">
-<title>Hikaru OpenLive vs Bitwig Studio 5.3.13: every tracked feature by area, 388 of 746 done</title>
-<desc>Feature-by-feature parity of Hikaru OpenLive against Bitwig Studio 5.3.13: 388 done, 19 in progress, 339 planned, 1 open bug(s).</desc>
-<rect width="1400" height="7702.0" fill="#0d1117"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="7728.0" viewBox="0 0 1400 7728.0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="Hikaru OpenLive vs Bitwig Studio 5.3.13: every tracked feature by area, 391 of 746 done">
+<title>Hikaru OpenLive vs Bitwig Studio 5.3.13: every tracked feature by area, 391 of 746 done</title>
+<desc>Feature-by-feature parity of Hikaru OpenLive against Bitwig Studio 5.3.13: 391 done, 19 in progress, 336 planned, 1 open bug(s).</desc>
+<rect width="1400" height="7728.0" fill="#0d1117"/>
 <text x="32" y="48" font-size="25" font-weight="700" fill="#F1EFE8">Hikaru OpenLive vs Bitwig Studio 5.3.13</text>
 <text x="32" y="72" font-size="12.5" fill="#B4B2A9">Paridad funcional sobre un catálogo de 746 features · revisión 161983 · auditoría 2026-11-22 · workspace 2.24.0</text>
 <rect x="1298.5" y="38" width="9" height="9" rx="2" fill="#5F5E5A"/>
@@ -11,18 +11,18 @@
 <rect x="1134.0" y="38" width="9" height="9" rx="2" fill="#1D9E75"/>
 <text x="1150.0" y="47" font-size="12" fill="#B4B2A9">Hecho</text>
 <text x="32" y="138" font-size="52" font-weight="700" fill="#F1EFE8">52 %</text>
-<text x="32" y="160" font-size="12" fill="#B4B2A9">388 de 746 features implementadas</text>
-<text x="242.0" y="118" font-size="28" font-weight="700" fill="#1D9E75">388</text>
+<text x="32" y="160" font-size="12" fill="#B4B2A9">391 de 746 features implementadas</text>
+<text x="242.0" y="118" font-size="28" font-weight="700" fill="#1D9E75">391</text>
 <text x="242.0" y="138" font-size="11.5" fill="#B4B2A9">Hecho</text>
 <text x="392.0" y="118" font-size="28" font-weight="700" fill="#EF9F27">19</text>
 <text x="392.0" y="138" font-size="11.5" fill="#B4B2A9">En progreso</text>
-<text x="542.0" y="118" font-size="28" font-weight="700" fill="#5F5E5A">339</text>
+<text x="542.0" y="118" font-size="28" font-weight="700" fill="#5F5E5A">336</text>
 <text x="542.0" y="138" font-size="11.5" fill="#B4B2A9">Pendiente</text>
 <text x="692.0" y="118" font-size="28" font-weight="700" fill="#E24B4A">1</text>
 <text x="692.0" y="138" font-size="11.5" fill="#B4B2A9">bug abierto</text>
 <rect x="32" y="180.0" width="1336" height="12.0" rx="6" fill="#2C2C2A"/>
-<rect x="32.0" y="180.0" width="694.9" height="12.0" fill="#1D9E75"/>
-<rect x="726.9" y="180.0" width="34.0" height="12.0" fill="#EF9F27"/>
+<rect x="32.0" y="180.0" width="700.2" height="12.0" fill="#1D9E75"/>
+<rect x="732.2" y="180.0" width="34.0" height="12.0" fill="#EF9F27"/>
 <text x="32" y="210.0" font-size="12" fill="#B4B2A9">128 de 193 features del catálogo de Bitwig (150 devices + 43 modulators) siguen pendientes.</text>
 <text x="1368" y="210.0" font-size="12" text-anchor="end" fill="#B4B2A9">Verde = implementado · Naranja = en progreso · Gris = pendiente</text>
 <text x="32" y="250.0" font-size="11" letter-spacing="1.4" fill="#B4B2A9">RESUMEN POR ÁREA</text>
@@ -144,8 +144,8 @@
 <text x="1368.0" y="587.0" font-size="11.5" text-anchor="end" fill="#B4B2A9">3/3 · 100 %</text>
 <text x="714.0" y="611.0" font-size="12" fill="#F1EFE8">Shortcuts</text>
 <rect x="1054.1" y="605.0" width="196.2" height="5" rx="2.5" fill="#2C2C2A"/>
-<rect x="1054.1" y="605.0" width="74.7" height="5" rx="2.5" fill="#1D9E75"/>
-<text x="1368.0" y="611.0" font-size="11.5" text-anchor="end" fill="#B4B2A9">8/21 · 38 %</text>
+<rect x="1054.1" y="605.0" width="102.8" height="5" rx="2.5" fill="#1D9E75"/>
+<text x="1368.0" y="611.0" font-size="11.5" text-anchor="end" fill="#B4B2A9">11/21 · 52 %</text>
 <text x="32" y="662.0" font-size="15" font-weight="600" fill="#F1EFE8">Clip Launcher</text>
 <text x="1368" y="662.0" font-size="11.5" text-anchor="end" fill="#B4B2A9">25 de 25 · 100 %</text>
 <rect x="32" y="671.0" width="1336" height="4" rx="2" fill="#2C2C2A"/>
@@ -1060,14 +1060,14 @@
 <g><title>Standard DSP primitive mapping (nitro-std) (bnt-02) — crates/hikaru_gui/src/project/nitro_shim.rs</title><rect x="302.0" y="7372.0" width="9" height="9" rx="2" fill="#1D9E75"/><text x="318.0" y="7381.0" font-size="12.5" fill="#F1EFE8">Standard DSP primitive mapping (nitro-s…</text></g>
 <g><title>OpenGrid / hikaru_dsp shim execution bridge (bnt-03) — crates/hikaru_gui/src/project/nitro_shim.rs</title><rect x="572.0" y="7372.0" width="9" height="9" rx="2" fill="#1D9E75"/><text x="588.0" y="7381.0" font-size="12.5" fill="#F1EFE8">OpenGrid / hikaru_dsp shim execution br…</text></g>
 <text x="32" y="7432.0" font-size="15" font-weight="600" fill="#F1EFE8">Shortcuts</text>
-<text x="1368" y="7432.0" font-size="11.5" text-anchor="end" fill="#B4B2A9">8 de 21 · 38 %</text>
-<text x="1278.7" y="7432.0" font-size="11" text-anchor="end" fill="#B4B2A9">4 en progreso</text>
+<text x="1368" y="7432.0" font-size="11.5" text-anchor="end" fill="#B4B2A9">11 de 21 · 52 %</text>
+<text x="1272.6" y="7432.0" font-size="11" text-anchor="end" fill="#B4B2A9">4 en progreso</text>
 <rect x="32" y="7441.0" width="1336" height="4" rx="2" fill="#2C2C2A"/>
-<rect x="32.0" y="7441.0" width="509.0" height="4" fill="#1D9E75"/>
-<rect x="541.0" y="7441.0" width="254.5" height="4" fill="#EF9F27"/>
+<rect x="32.0" y="7441.0" width="699.8" height="4" fill="#1D9E75"/>
+<rect x="731.8" y="7441.0" width="254.5" height="4" fill="#EF9F27"/>
 <text x="32" y="7468.0" font-size="9.5" font-weight="600" letter-spacing="1.2" fill="#EF9F27" fill-opacity="0.9">EN PROGRESO · 4</text>
-<text x="32" y="7510.0" font-size="9.5" font-weight="600" letter-spacing="1.2" fill="#1D9E75" fill-opacity="0.9">HECHO · 8</text>
-<text x="32" y="7578.0" font-size="9.5" font-weight="600" letter-spacing="1.2" fill="#5F5E5A" fill-opacity="0.9">PENDIENTE · 9</text>
+<text x="32" y="7510.0" font-size="9.5" font-weight="600" letter-spacing="1.2" fill="#1D9E75" fill-opacity="0.9">HECHO · 11</text>
+<text x="32" y="7604.0" font-size="9.5" font-weight="600" letter-spacing="1.2" fill="#5F5E5A" fill-opacity="0.9">PENDIENTE · 6</text>
 <g><title>Panel Management shortcuts (sc-14) — crates/hikaru_gui/src/views/control_panel.rs</title><rect x="32.0" y="7472.0" width="9" height="9" rx="2" fill="#EF9F27"/><text x="48.0" y="7481.0" font-size="12.5" fill="#F1EFE8">Panel Management shortcuts</text></g>
 <g><title>Arranger shortcuts (sc-15) — crates/hikaru_gui/src/views/control_panel.rs</title><rect x="302.0" y="7472.0" width="9" height="9" rx="2" fill="#EF9F27"/><text x="318.0" y="7481.0" font-size="12.5" fill="#F1EFE8">Arranger shortcuts</text></g>
 <g><title>Mixer shortcuts (sc-16) — crates/hikaru_gui/src/views/control_panel.rs</title><rect x="572.0" y="7472.0" width="9" height="9" rx="2" fill="#EF9F27"/><text x="588.0" y="7481.0" font-size="12.5" fill="#F1EFE8">Mixer shortcuts</text></g>
@@ -1080,16 +1080,16 @@
 <g><title>Help shortcuts (sc-06) — crates/hikaru_gui/src/views/control_panel.rs</title><rect x="32.0" y="7540.0" width="9" height="9" rx="2" fill="#1D9E75"/><text x="48.0" y="7549.0" font-size="12.5" fill="#F1EFE8">Help shortcuts</text></g>
 <g><title>Window Management shortcuts (sc-07) — crates/hikaru_gui/src/views/control_panel.rs</title><rect x="302.0" y="7540.0" width="9" height="9" rx="2" fill="#1D9E75"/><text x="318.0" y="7549.0" font-size="12.5" fill="#F1EFE8">Window Management shortcuts</text></g>
 <g><title>Dialogs shortcuts (sc-08) — crates/hikaru_gui/src/views/control_panel.rs</title><rect x="572.0" y="7540.0" width="9" height="9" rx="2" fill="#1D9E75"/><text x="588.0" y="7549.0" font-size="12.5" fill="#F1EFE8">Dialogs shortcuts</text></g>
-<g><title>Text Editing shortcuts (sc-09)</title><rect x="32.0" y="7582.0" width="9" height="9" rx="2" fill="#5F5E5A" fill-opacity="0.45"/><text x="48.0" y="7591.0" font-size="12.5" fill="#B4B2A9">Text Editing shortcuts</text></g>
-<g><title>Search shortcuts (sc-10)</title><rect x="302.0" y="7582.0" width="9" height="9" rx="2" fill="#5F5E5A" fill-opacity="0.45"/><text x="318.0" y="7591.0" font-size="12.5" fill="#B4B2A9">Search shortcuts</text></g>
-<g><title>Zooming shortcuts (sc-11)</title><rect x="572.0" y="7582.0" width="9" height="9" rx="2" fill="#5F5E5A" fill-opacity="0.45"/><text x="588.0" y="7591.0" font-size="12.5" fill="#B4B2A9">Zooming shortcuts</text></g>
-<g><title>Project shortcuts (sc-12)</title><rect x="842.0" y="7582.0" width="9" height="9" rx="2" fill="#5F5E5A" fill-opacity="0.45"/><text x="858.0" y="7591.0" font-size="12.5" fill="#B4B2A9">Project shortcuts</text></g>
-<g><title>Clip Launcher shortcuts (sc-13)</title><rect x="1112.0" y="7582.0" width="9" height="9" rx="2" fill="#5F5E5A" fill-opacity="0.45"/><text x="1128.0" y="7591.0" font-size="12.5" fill="#B4B2A9">Clip Launcher shortcuts</text></g>
-<g><title>Multisample shortcuts (sc-18)</title><rect x="32.0" y="7608.0" width="9" height="9" rx="2" fill="#5F5E5A" fill-opacity="0.45"/><text x="48.0" y="7617.0" font-size="12.5" fill="#B4B2A9">Multisample shortcuts</text></g>
-<g><title>Browser shortcuts (sc-19)</title><rect x="302.0" y="7608.0" width="9" height="9" rx="2" fill="#5F5E5A" fill-opacity="0.45"/><text x="318.0" y="7617.0" font-size="12.5" fill="#B4B2A9">Browser shortcuts</text></g>
-<g><title>Note Editor shortcuts (sc-20)</title><rect x="572.0" y="7608.0" width="9" height="9" rx="2" fill="#5F5E5A" fill-opacity="0.45"/><text x="588.0" y="7617.0" font-size="12.5" fill="#B4B2A9">Note Editor shortcuts</text></g>
-<g><title>Comping shortcuts (sc-21)</title><rect x="842.0" y="7608.0" width="9" height="9" rx="2" fill="#5F5E5A" fill-opacity="0.45"/><text x="858.0" y="7617.0" font-size="12.5" fill="#B4B2A9">Comping shortcuts</text></g>
-<line x1="32" y1="7658.0" x2="1368" y2="7658.0" stroke="#5F5E5A" stroke-opacity="0.35" stroke-width="1"/>
-<text x="32" y="7680.0" font-size="11" fill="#B4B2A9">Fuente: docs/bitwig-parity/features_bitwig.json · generado por generate_status.py · auditoría 2026-11-22 · referencia Bitwig Studio 5.3.13 (rev 161983)</text>
-<text x="1368" y="7680.0" font-size="11" text-anchor="end" fill="#B4B2A9">388 hechas · 19 en progreso · 339 pendientes</text>
+<g><title>Text Editing shortcuts (sc-09) — crates/hikaru_gui/src/views/control_panel.rs</title><rect x="842.0" y="7540.0" width="9" height="9" rx="2" fill="#1D9E75"/><text x="858.0" y="7549.0" font-size="12.5" fill="#F1EFE8">Text Editing shortcuts</text></g>
+<g><title>Search shortcuts (sc-10) — crates/hikaru_gui/src/views/control_panel.rs</title><rect x="1112.0" y="7540.0" width="9" height="9" rx="2" fill="#1D9E75"/><text x="1128.0" y="7549.0" font-size="12.5" fill="#F1EFE8">Search shortcuts</text></g>
+<g><title>Zooming shortcuts (sc-11) — crates/hikaru_gui/src/views/control_panel.rs</title><rect x="32.0" y="7566.0" width="9" height="9" rx="2" fill="#1D9E75"/><text x="48.0" y="7575.0" font-size="12.5" fill="#F1EFE8">Zooming shortcuts</text></g>
+<g><title>Project shortcuts (sc-12)</title><rect x="32.0" y="7608.0" width="9" height="9" rx="2" fill="#5F5E5A" fill-opacity="0.45"/><text x="48.0" y="7617.0" font-size="12.5" fill="#B4B2A9">Project shortcuts</text></g>
+<g><title>Clip Launcher shortcuts (sc-13)</title><rect x="302.0" y="7608.0" width="9" height="9" rx="2" fill="#5F5E5A" fill-opacity="0.45"/><text x="318.0" y="7617.0" font-size="12.5" fill="#B4B2A9">Clip Launcher shortcuts</text></g>
+<g><title>Multisample shortcuts (sc-18)</title><rect x="572.0" y="7608.0" width="9" height="9" rx="2" fill="#5F5E5A" fill-opacity="0.45"/><text x="588.0" y="7617.0" font-size="12.5" fill="#B4B2A9">Multisample shortcuts</text></g>
+<g><title>Browser shortcuts (sc-19)</title><rect x="842.0" y="7608.0" width="9" height="9" rx="2" fill="#5F5E5A" fill-opacity="0.45"/><text x="858.0" y="7617.0" font-size="12.5" fill="#B4B2A9">Browser shortcuts</text></g>
+<g><title>Note Editor shortcuts (sc-20)</title><rect x="1112.0" y="7608.0" width="9" height="9" rx="2" fill="#5F5E5A" fill-opacity="0.45"/><text x="1128.0" y="7617.0" font-size="12.5" fill="#B4B2A9">Note Editor shortcuts</text></g>
+<g><title>Comping shortcuts (sc-21)</title><rect x="32.0" y="7634.0" width="9" height="9" rx="2" fill="#5F5E5A" fill-opacity="0.45"/><text x="48.0" y="7643.0" font-size="12.5" fill="#B4B2A9">Comping shortcuts</text></g>
+<line x1="32" y1="7684.0" x2="1368" y2="7684.0" stroke="#5F5E5A" stroke-opacity="0.35" stroke-width="1"/>
+<text x="32" y="7706.0" font-size="11" fill="#B4B2A9">Fuente: docs/bitwig-parity/features_bitwig.json · generado por generate_status.py · auditoría 2026-11-22 · referencia Bitwig Studio 5.3.13 (rev 161983)</text>
+<text x="1368" y="7706.0" font-size="11" text-anchor="end" fill="#B4B2A9">391 hechas · 19 en progreso · 336 pendientes</text>
 </svg>
