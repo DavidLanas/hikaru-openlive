@@ -2519,7 +2519,13 @@ impl eframe::App for HikaruApp {
             } else if self.state.panel_layout.show_automation {
                 self.state.bottom_mixer_height.max(220.0)
             } else if self.state.panel_layout.show_mixer {
-                self.state.bottom_mixer_height.max(260.0)
+                let max_h = (ctx.screen_rect().height() - 180.0)
+                    .max(mixer::BOTTOM_MIXER_MIN_HEIGHT);
+                self.state.bottom_mixer_height = self
+                    .state
+                    .bottom_mixer_height
+                    .clamp(mixer::BOTTOM_MIXER_MIN_HEIGHT, max_h);
+                self.state.bottom_mixer_height
             } else if self.state.show_piano_roll {
                 self.state.clip_editor.editor_height.max(260.0)
             } else if self.state.clip_editor.show_editor {
@@ -2537,6 +2543,51 @@ impl eframe::App for HikaruApp {
                     } else if self.state.panel_layout.show_automation {
                         crate::views::automation_editor::render(ui, &mut self.state);
                     } else if self.state.panel_layout.show_mixer {
+                        let max_h = (ctx.screen_rect().height() - 180.0)
+                            .max(mixer::BOTTOM_MIXER_MIN_HEIGHT);
+                        let (splitter_rect, splitter_resp) = ui.allocate_exact_size(
+                            egui::vec2(ui.available_width().max(1.0), 5.0),
+                            egui::Sense::drag(),
+                        );
+                        let active_splitter =
+                            splitter_resp.hovered() || splitter_resp.dragged();
+                        let line_col = if active_splitter {
+                            egui::Color32::from_rgb(0xE0, 0xE2, 0xE8)
+                        } else {
+                            egui::Color32::from_rgb(0x4E, 0x50, 0x56)
+                        };
+                        ui.painter().rect_filled(splitter_rect, 0.0, egui::Color32::from_rgb(0x1E, 0x20, 0x24));
+                        ui.painter().line_segment(
+                            [
+                                egui::pos2(splitter_rect.min.x, splitter_rect.center().y),
+                                egui::pos2(splitter_rect.max.x, splitter_rect.center().y),
+                            ],
+                            egui::Stroke::new(if active_splitter { 2.0_f32 } else { 1.0_f32 }, line_col),
+                        );
+                        if active_splitter {
+                            ctx.set_cursor_icon(egui::CursorIcon::ResizeVertical);
+                            self.state.footer_context_cues = vec![
+                                ("DRAG".to_string(), "Move splitter".to_string()),
+                            ];
+                        }
+                        if splitter_resp.drag_started() {
+                            if let Some(p) = ctx.input(|i| i.pointer.interact_pos()) {
+                                self.state.bottom_mixer_splitter_drag =
+                                    Some((p.y, self.state.bottom_mixer_height));
+                            }
+                        }
+                        if splitter_resp.dragged() {
+                            if let (Some((start_y, start_h)), Some(p)) = (
+                                self.state.bottom_mixer_splitter_drag,
+                                ctx.input(|i| i.pointer.interact_pos()),
+                            ) {
+                                let dy = start_y - p.y;
+                                self.state.bottom_mixer_height = (start_h + dy)
+                                    .clamp(mixer::BOTTOM_MIXER_MIN_HEIGHT, max_h);
+                            }
+                        } else if !splitter_resp.dragged() {
+                            self.state.bottom_mixer_splitter_drag = None;
+                        }
                         mixer::render_bottom_panel(ui, &mut self.state);
                     } else if self.state.show_piano_roll || self.state.clip_editor.show_editor {
                         render_edit_or_audio(ui, &mut self.state);

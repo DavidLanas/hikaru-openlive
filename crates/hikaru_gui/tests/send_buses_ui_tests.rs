@@ -115,3 +115,63 @@ fn track_sends_persist_in_oplf_roundtrip() {
     assert!((restored.live_tracks[1].send_amount(ROUTE_FX_BASE) - 0.42).abs() < 1e-5);
     assert!((restored.live_tracks[1].send_amount(ROUTE_FX_BASE + 1) - 0.88).abs() < 1e-5);
 }
+
+#[test]
+fn bottom_mixer_layout_expands_progressively_with_height() {
+    // Stage 1 (compacto): solo Sends visible; I/O, Devices y dB readout ocultos
+    let s1 = mixer::BottomMixerLayout::compute(175.0, true, true, true, 1);
+    assert!(s1.show_sends);
+    assert!(!s1.show_io);
+    assert!(!s1.show_devices);
+    assert!(!s1.show_db_readout);
+
+    // Stage 2: aparece I/O
+    let s2 = mixer::BottomMixerLayout::compute(210.0, true, true, true, 1);
+    assert!(s2.show_sends);
+    assert!(s2.show_io);
+    assert!(!s2.show_devices);
+    assert!(!s2.show_db_readout);
+
+    // Stage 3: aparece Devices
+    let s3 = mixer::BottomMixerLayout::compute(260.0, true, true, true, 1);
+    assert!(s3.show_sends);
+    assert!(s3.show_io);
+    assert!(s3.show_devices);
+    assert!(!s3.show_db_readout);
+
+    // Stage 4: aparece lectura dB y el fader sigue creciendo
+    let s4 = mixer::BottomMixerLayout::compute(310.0, true, true, true, 1);
+    assert!(s4.show_sends);
+    assert!(s4.show_io);
+    assert!(s4.show_devices);
+    assert!(s4.show_db_readout);
+    assert!(s4.fader_bay_h > s3.fader_bay_h);
+
+    // Toggles del usuario se respetan aunque haya altura de sobra
+    let toggled = mixer::BottomMixerLayout::compute(340.0, false, true, false, 1);
+    assert!(!toggled.show_devices);
+    assert!(toggled.show_sends);
+    assert!(!toggled.show_io);
+    assert!(toggled.show_db_readout);
+}
+
+#[test]
+fn bottom_mixer_panel_renders_across_all_heights() {
+    let mut state = make_app_state();
+    state.add_fx_track();
+
+    let ctx = egui::Context::default();
+    hikaru_gui::ui::fonts::ensure_installed(&ctx);
+    for panel_h in [175.0_f32, 210.0, 260.0, 320.0] {
+        let mut raw_input = egui::RawInput::default();
+        raw_input.screen_rect = Some(egui::Rect::from_min_size(
+            egui::pos2(0.0, 0.0),
+            egui::vec2(1280.0, panel_h),
+        ));
+        let _ = ctx.run(raw_input, |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                mixer::render_bottom_panel(ui, &mut state);
+            });
+        });
+    }
+}
