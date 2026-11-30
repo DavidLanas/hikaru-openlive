@@ -37,8 +37,8 @@
   "summary": {
     "areas": 30,
     "features": 746,
-    "done": 394,
-    "in_progress": 18,
+    "done": 397,
+    "in_progress": 15,
     "planned": 334,
     "bugs": 1,
     "parity_percent": 53
@@ -4367,23 +4367,23 @@
         {
           "id": "sc-15",
           "name": "Arranger shortcuts",
-          "status": "in_progress",
+          "status": "done",
           "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
-          "note": "Basic Split shortcut registered; full Bitwig list pending."
+          "note": "Registered all Arranger actions (including cue markers and zoom) in Dashboard Settings -> Shortcuts."
         },
         {
           "id": "sc-16",
           "name": "Mixer shortcuts",
-          "status": "in_progress",
+          "status": "done",
           "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
-          "note": "Basic Mixer toggle registered; full Bitwig list pending."
+          "note": "Registered all 6 Mixer actions and default keybindings in Dashboard Settings -> Shortcuts."
         },
         {
           "id": "sc-17",
           "name": "Detail Editor shortcuts",
-          "status": "in_progress",
+          "status": "done",
           "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
-          "note": "Basic Detail Editor toggle registered; full Bitwig list pending."
+          "note": "Registered all 8 Detail Editor actions in Dashboard Settings -> Shortcuts."
         },
         {
           "id": "sc-18",
