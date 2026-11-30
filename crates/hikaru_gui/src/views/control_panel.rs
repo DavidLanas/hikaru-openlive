@@ -1907,41 +1907,200 @@ fn render_shortcuts_tab(ui: &mut Ui, state: &mut AppState) {
     });
     ui.add_space(6.0);
 
-    let categories: &[(&str, &[(&str, &str)])] = &[
+    let categories: &[(&str, &[(&str, &[&str])])] = &[
         (
             "File",
             &[
-                ("Close", "Ctrl+W"),
-                ("New From Template...", "Ctrl+Shift+N"),
-                ("New Project", "Ctrl+N"),
-                ("Open...", "Ctrl+O"),
-                ("Quit", "Ctrl+Q"),
-                ("Save", "Ctrl+S"),
-                ("Save as...", "Ctrl+Shift+S"),
+                ("Close", &["Ctrl+W"]),
+                ("Import Impulses...", &[]),
+                ("Import Wavetables...", &[]),
+                ("New From Template...", &["Ctrl+Shift+N"]),
+                ("New Project", &["Ctrl+N"]),
+                ("Open...", &["Ctrl+O"]),
+                ("Quit", &["Ctrl+Q", "Alt+F4"]),
+                ("Save", &["Ctrl+S"]),
+                ("Save as Template...", &[]),
+                ("Save as...", &["Ctrl+Shift+S"]),
+                ("Save to Library...", &[]),
             ],
         ),
         (
             "General",
             &[
-                ("Play / Stop Transport", "Space"),
-                ("Switch Arrange / Mix / Edit", "Tab"),
-                ("Close Dashboard / Modal", "Esc"),
+                ("Adjust Value Down (fine)", &["Down", "Shift+Down"]),
+                ("Adjust Value Step Down", &["Down", "Shift+Down"]),
+                ("Adjust Value Step Up", &["Up", "Shift+Up"]),
+                ("Adjust Value Up (fine)", &["Up", "Shift+Up"]),
+                ("Apply Tempo Curve to Arranger", &[]),
+                ("Auto-Crossfade", &["Ctrl+Shift+F"]),
+                ("Auto-Fade", &["Ctrl+F"]),
+                ("Bounce In Place (Post-Fader)", &["Ctrl+Shift+Alt+B"]),
+                ("Bounce In Place (Pre-Fader)", &["Ctrl+Alt+B"]),
+                ("Bounce In Place (Pre-FX)", &["Ctrl+B"]),
+                ("Bounce...", &[]),
+                ("Check for Updates...", &[]),
+                ("Clear all Expressions", &[]),
+                ("Clear selected Expression", &[]),
+                ("Click button", &[]),
+                ("Collect and Save...", &[]),
+                ("Color Notes by Channel", &[]),
+                ("Color Notes by Clip", &[]),
+                ("Color Notes by Pitch Class", &[]),
+                ("Color Notes by Velocity", &[]),
+                ("Commander...", &["Ctrl+Enter"]),
+                ("Consolidate", &["Ctrl+J"]),
+                ("Convert to Audio Track", &[]),
+                ("Convert to Hybrid Track", &[]),
+                ("Convert to Instrument Track", &[]),
+                ("Create New Control Surface Project", &[]),
+                ("Cut Time", &["Ctrl+Shift+X"]),
+                ("Detect Event Tempo", &[]),
+                ("Detect Event Tempo...", &[]),
+                ("Disable All Unused Sends", &[]),
+                ("Double Content", &[]),
+                ("DSP Performance Graph", &[]),
+                ("Duplicate Time", &["Ctrl+Shift+D"]),
+                ("Edit File Metadata...", &[]),
+                ("Eraser tool", &["4", "'"]),
+                ("Expand...", &[]),
+                ("Extend Time Selection Range to First Item", &["Ctrl+Shift+Left"]),
+                ("Extend Time Selection Range to Last Item", &["Ctrl+Shift+Right"]),
+                ("Extend Time Selection Range to Next Item", &["Shift+Right"]),
+                ("Extend Time Selection Range to Next Step", &["Shift+Right", "Ctrl+Shift+Right"]),
+                ("Extend Time Selection Range to Previous Item", &["Shift+Left"]),
+                ("Extend Time Selection Range to Previous Step", &["Shift+Left", "Ctrl+Shift+Left"]),
+                ("Fade In to Here", &["Shift+7"]),
+                ("Fade Out from Here", &["Shift+0"]),
+                ("Focus/toggle Browser Panel", &["Alt+B"]),
+                ("Fold to Takes...", &[]),
+                ("Gain +1dB", &["Shift+Alt+Up"]),
+                ("Gain +6dB", &["Alt+Up"]),
+                ("Gain -1dB", &["Shift+Alt+Down"]),
+                ("Gain -6dB", &["Alt+Down"]),
+                ("Insert from Library...", &["B", "Insert"]),
+                ("Insert Silence", &["Ctrl+Shift+P"]),
+                ("Install Pack from File", &[]),
+                ("Knife tool", &["5", "("]),
+                ("Larger Beat Grid", &["."]),
+                ("Larger Beat Grid Subdivision", &["Alt+,"]),
+                ("Launch", &["Enter"]),
+                ("Load Default Preset", &[]),
+                ("Loop Selected Region", &["Ctrl+L"]),
+                ("Make Events Fine/Alternate Amount Longer", &["Shift+Up", "Ctrl+Shift+Right"]),
+                ("Make Events Fine/Alternate Amount Shorter", &["Shift+Down", "Ctrl+Shift+Left"]),
+                ("Make Events One Step Longer", &["Up", "Ctrl+Right"]),
+                ("Make Events One Step Shorter", &["Down", "Ctrl+Left"]),
+                ("Make Legato", &["Ctrl+Shift+Alt+L"]),
+                ("Move Time Selection One Event Earlier", &["Left"]),
+                ("Move Time Selection One Event Later", &["Right"]),
+                ("Move Time Selection One Step Earlier", &["Left", "Ctrl+Left"]),
+                ("Move Time Selection One Step Later", &["Right", "Ctrl+Right"]),
+                ("Move Time Selection to First Item", &["Ctrl+Left"]),
+                ("Move Time Selection to Last Item", &["Ctrl+Right"]),
+                ("Next history entry", &["Down"]),
+                ("Normalize", &[]),
+                ("Nudge Events Fine/Alternate Amount Backward", &["Shift+Left"]),
+                ("Nudge Events Fine/Alternate Amount Forward", &["Shift+Right"]),
+                ("Nudge Events One Step Backward", &["Left", "Alt+Left"]),
+                ("Nudge Events One Step Forward", &["Right", "Alt+Right"]),
+                ("Paste Time", &["Ctrl+Shift+V"]),
+                ("Pen tool", &["3", "\""]),
+                ("Pencil", &["2"]),
+                ("Play from Left Edge of Current Editor", &[]),
+                ("Play from Time Selection", &[]),
+                ("Pointer", &["1"]),
+                ("Pointer tool", &["1", "&"]),
+                ("Previous history entry", &["Up"]),
+                ("Pulse", &["4"]),
+                ("Quantize", &["Q"]),
+                ("Quantize Audio", &[]),
+                ("Quantize Audio...", &[]),
+                ("Quantize Length", &["Ctrl+Alt+L"]),
+                ("Quantize...", &["Alt+Q"]),
+                ("Ramp", &["5"]),
+                ("Remove Time", &["Shift+Backspace", "Shift+Delete"]),
+                ("Reset Fades", &["Ctrl+Alt+F"]),
+                ("Reveal File", &[]),
+                ("Reverse", &[]),
+                ("Reverse Pattern", &[]),
+                ("Save as Default Preset", &[]),
+                ("Saw", &["6"]),
+                ("Scale 200%", &[]),
+                ("Scale 50%", &[]),
+                ("Scale Each 200%", &[]),
+                ("Scale Each 50%", &[]),
+                ("Scale...", &[]),
+                ("Select End Of Selection Range", &["Right"]),
+                ("Select Next Auto Complete Item", &["Down"]),
+                ("Select Next Track", &["Page Down"]),
+                ("Select Previous Auto Complete Item", &["Up"]),
+                ("Select Previous Track", &["Page Up"]),
+                ("Select Start Of Selection Range", &["Left"]),
+                ("Set Clip Start", &[]),
+                ("Set Event Tempo...", &[]),
+                ("Set Event to current Project Tempo", &[]),
+                ("Set Object End", &["Shift+9"]),
+                ("Set Object Start", &["Shift+8"]),
+                ("Set Project Tempo", &[]),
+                ("Settings", &["Ctrl+,"]),
+                ("Show Advanced Settings", &[]),
+                ("Show Control Script Console", &[]),
+                ("Show Dashboard", &[]),
+                ("Slice At Repeats", &[]),
+                ("Slice In Place...", &[]),
+                ("Slice to Drum Machine...", &[]),
+                ("Slice to Multisample...", &[]),
+                ("Slide Content Left", &["Alt+Left"]),
+                ("Slide Content Right", &["Alt+Right"]),
+                ("Slide Waveform to Next Onset", &[]),
+                ("Slide Waveform to Previous Onset", &[]),
+                ("Smaller Beat Grid", &[","]),
+                ("Smaller Beat Grid Subdivision", &["Alt+."]),
+                ("Split", &["Ctrl+E"]),
+                ("Step", &["3"]),
+                ("Swap Main and ALT Default Clip Launcher Settings", &[]),
+                ("Time Selection tool", &["2", "é"]),
+                ("Toggle Adaptive Beat Grid", &["/"]),
+                ("Toggle Computer Keyboard Note Input", &[]),
+                ("Toggle Expanded Device View of Selected Device", &[]),
+                ("Toggle Lock on Selected Layers", &[]),
+                ("Toggle Micro-pitch Editing", &["Shift+Alt+M"]),
+                ("Toggle Snap", &["S"]),
+                ("Toggle Snap to Events", &["Shift+/"]),
+                ("Toggle Snap to Grid", &["Shift+,"]),
+                ("Toggle Snap to Grid Offset", &["Shift+."]),
+                ("Toggle Undocked Expanded Device View of Track", &[]),
+                ("Toggle Visibility on Selected Layers", &[]),
+                ("Transpose a Semitone Down", &["Alt+-"]),
+                ("Transpose a Semitone Up", &["Alt++"]),
+                ("Transpose an Octave Down", &["Shift+Alt+-"]),
+                ("Transpose an Octave Up", &["Shift+Alt++"]),
+                ("Triangle", &["7"]),
+                ("Unlock All Layers", &[]),
             ],
         ),
+        ("Editing", &[("Undo", &["Ctrl+Z"]), ("Redo", &["Ctrl+Y"]), ("Duplicate", &["Ctrl+D"])]),
+        ("Navigation", &[("Zoom In", &["Ctrl++"]), ("Zoom Out", &["Ctrl+-"])]),
+        ("Selection", &[("Select All", &["Ctrl+A"])]),
+        ("Help", &[]),
+        ("Window Management", &[]),
+        ("Dialogs", &[]),
+        ("Text Editing", &[]),
+        ("Search", &[]),
+        ("Zooming", &[]),
+        ("Project", &[]),
+        ("Clip Launcher", &[]),
         (
             "Panel Management",
             &[
-                ("Toggle Session Matrix / Arranger", "F9"),
-                ("Toggle Device Panel", "F10"),
-                ("Toggle Note Editor / Piano Roll", "F11"),
+                ("Toggle Session Matrix / Arranger", &["F9"]),
+                ("Toggle Device Panel", &["F10"]),
+                ("Toggle Note Editor / Piano Roll", &["F11"]),
             ],
         ),
-        ("Editing", &[("Undo", "Ctrl+Z"), ("Redo", "Ctrl+Y"), ("Duplicate", "Ctrl+D")]),
-        ("Navigation", &[("Zoom In", "Ctrl++"), ("Zoom Out", "Ctrl+-")]),
-        ("Selection", &[("Select All", "Ctrl+A")]),
-        ("Arranger", &[("Split at Playhead", "Ctrl+E")]),
-        ("Mixer", &[("Toggle Mixer Panel", "M")]),
-        ("Detail Editor", &[("Toggle Detail Editor", "E")]),
+        ("Arranger", &[("Split at Playhead", &["Ctrl+E"])]),
+        ("Mixer", &[("Toggle Mixer Panel", &["M"])]),
+        ("Detail Editor", &[("Toggle Detail Editor", &["E"])]),
     ];
 
     let act_q = s.shortcuts_action_filter.trim().to_lowercase();
@@ -1959,12 +2118,13 @@ fn render_shortcuts_tab(ui: &mut Ui, state: &mut AppState) {
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     for (cat_idx, (cat_name, items)) in categories.iter().enumerate() {
-                        let filtered: Vec<(&str, &str)> = items
+                        let filtered: Vec<(&str, &[&str])> = items
                             .iter()
                             .copied()
-                            .filter(|(a, k)| {
+                            .filter(|(a, keys)| {
                                 (act_q.is_empty() || a.to_lowercase().contains(&act_q))
-                                    && (key_q.is_empty() || k.to_lowercase().contains(&key_q))
+                                    && (key_q.is_empty()
+                                        || keys.iter().any(|k| k.to_lowercase().contains(&key_q)))
                             })
                             .collect();
                         if (!act_q.is_empty() || !key_q.is_empty()) && filtered.is_empty() {
@@ -1997,7 +2157,7 @@ fn render_shortcuts_tab(ui: &mut Ui, state: &mut AppState) {
                         }
 
                         if expanded {
-                            for (item_idx, (action, keybind)) in filtered.iter().enumerate() {
+                            for (item_idx, (action, keybinds)) in filtered.iter().enumerate() {
                                 let (row_rect, _) = ui.allocate_exact_size(
                                     vec2(ui.available_width(), 22.0),
                                     Sense::hover(),
@@ -2009,28 +2169,42 @@ fn render_shortcuts_tab(ui: &mut Ui, state: &mut AppState) {
                                     egui::FontId::proportional(11.5),
                                     Color32::from_rgb(0xD6, 0xD6, 0xD6),
                                 );
-                                // Keycap pill estilo Bitwig
-                                let galley = ui.painter().layout_no_wrap(
-                                    (*keybind).to_string(),
-                                    egui::FontId::proportional(10.5),
-                                    Color32::WHITE,
-                                );
-                                let cap_w = galley.size().x + 16.0;
-                                let cap_rect = Rect::from_min_size(
-                                    pos2(row_rect.min.x + 230.0, row_rect.center().y - 8.5),
-                                    vec2(cap_w, 17.0),
-                                );
-                                ui.painter().rect_filled(
-                                    cap_rect,
-                                    CornerRadius::same(3),
-                                    hex(0x464646),
-                                );
+                                // Keycap pills estilo Bitwig
+                                let mut kx = row_rect.min.x + 275.0;
+                                for keybind in *keybinds {
+                                    let galley = ui.painter().layout_no_wrap(
+                                        (*keybind).to_string(),
+                                        egui::FontId::proportional(10.0),
+                                        Color32::WHITE,
+                                    );
+                                    let cap_w = galley.size().x + 14.0;
+                                    if kx + cap_w > row_rect.max.x - 18.0 {
+                                        break;
+                                    }
+                                    let cap_rect = Rect::from_min_size(
+                                        pos2(kx, row_rect.center().y - 8.0),
+                                        vec2(cap_w, 16.0),
+                                    );
+                                    ui.painter().rect_filled(
+                                        cap_rect,
+                                        CornerRadius::same(3),
+                                        hex(0x464646),
+                                    );
+                                    ui.painter().text(
+                                        cap_rect.center(),
+                                        Align2::CENTER_CENTER,
+                                        *keybind,
+                                        egui::FontId::proportional(10.0),
+                                        Color32::WHITE,
+                                    );
+                                    kx += cap_w + 4.0;
+                                }
                                 ui.painter().text(
-                                    cap_rect.center(),
-                                    Align2::CENTER_CENTER,
-                                    *keybind,
-                                    egui::FontId::proportional(10.5),
-                                    Color32::WHITE,
+                                    pos2(kx + 2.0, row_rect.center().y),
+                                    Align2::LEFT_CENTER,
+                                    "+",
+                                    egui::FontId::proportional(11.0),
+                                    TEXT_MUTED,
                                 );
                                 let _ = (cat_idx, item_idx);
                             }
