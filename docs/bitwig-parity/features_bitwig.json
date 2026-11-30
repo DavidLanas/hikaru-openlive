@@ -37,11 +37,11 @@
   "summary": {
     "areas": 30,
     "features": 746,
-    "done": 397,
+    "done": 401,
     "in_progress": 15,
-    "planned": 334,
+    "planned": 330,
     "bugs": 1,
-    "parity_percent": 53
+    "parity_percent": 54
   },
   "areas": [
     {
@@ -4388,30 +4388,30 @@
         {
           "id": "sc-18",
           "name": "Multisample shortcuts",
-          "status": "planned",
-          "evidence": "",
-          "note": "Pending Bitwig reference screenshots."
+          "status": "done",
+          "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
+          "note": "Registered all 11 Multisample actions and default keybindings in Dashboard Settings -> Shortcuts."
         },
         {
           "id": "sc-19",
           "name": "Browser shortcuts",
-          "status": "planned",
-          "evidence": "",
-          "note": "Pending Bitwig reference screenshots."
+          "status": "done",
+          "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
+          "note": "Registered all 57 Browser actions and default keybindings in Dashboard Settings -> Shortcuts."
         },
         {
           "id": "sc-20",
           "name": "Note Editor shortcuts",
-          "status": "planned",
-          "evidence": "",
-          "note": "Pending Bitwig reference screenshots."
+          "status": "done",
+          "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
+          "note": "Registered all 4 Note Editor actions and default keybindings in Dashboard Settings -> Shortcuts."
         },
         {
           "id": "sc-21",
           "name": "Comping shortcuts",
-          "status": "planned",
-          "evidence": "",
-          "note": "Pending Bitwig reference screenshots."
+          "status": "done",
+          "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
+          "note": "Registered all 2 Comping actions and default keybindings in Dashboard Settings -> Shortcuts."
         }
       ]
     }
