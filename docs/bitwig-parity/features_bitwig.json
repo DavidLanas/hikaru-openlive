@@ -37,8 +37,8 @@
   "summary": {
     "areas": 30,
     "features": 746,
-    "done": 393,
-    "in_progress": 19,
+    "done": 394,
+    "in_progress": 18,
     "planned": 334,
     "bugs": 1,
     "parity_percent": 53
@@ -4360,9 +4360,9 @@
         {
           "id": "sc-14",
           "name": "Panel Management shortcuts",
-          "status": "in_progress",
+          "status": "done",
           "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
-          "note": "Basic F9/F10/F11 panel toggles registered; full Bitwig list pending."
+          "note": "Registered all 45 Panel Management actions and default keybindings in Dashboard Settings -> Shortcuts."
         },
         {
           "id": "sc-15",
