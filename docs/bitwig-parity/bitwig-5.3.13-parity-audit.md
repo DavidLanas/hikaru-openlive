@@ -135,7 +135,7 @@ Método: lectura estática de todos los crates, sus módulos, tests y documentos
 
 ## 3. Base de datos de paridad
 
-`features_bitwig.json` contiene 30 áreas y 742 features. Cada feature tiene
+`features_bitwig.json` contiene 30 áreas y 746 features. Cada feature tiene
 `id`, `name` y `status` (`done`, `in_progress`, `planned`); las features
 implementadas o parciales incluyen `evidence` con la ruta del código.
 
@@ -171,10 +171,10 @@ implementadas o parciales incluyen `evidence` con la ruta del código.
 | .wt | 3 | 3 | 0 | 0 | 0 |
 | .nitro / .nitrobin | 3 | 0 | 0 | 3 | 0 |
 | .nitro | 3 | 3 | 0 | 0 | 0 |
-| Shortcuts | 17 | 6 | 4 | 7 | 0 |
-| **Total** | **742** | **386** | **19** | **337** | **1** |
+| Shortcuts | 21 | 6 | 4 | 11 | 0 |
+| **Total** | **746** | **386** | **19** | **341** | **1** |
 
-Paridad global: **386 / 742 = 52 %**.
+Paridad global: **386 / 746 = 52 %**.
 
 ### Bugs abiertos
 

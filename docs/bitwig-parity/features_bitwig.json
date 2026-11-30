@@ -36,10 +36,10 @@
   },
   "summary": {
     "areas": 30,
-    "features": 742,
+    "features": 746,
     "done": 386,
     "in_progress": 19,
-    "planned": 337,
+    "planned": 341,
     "bugs": 1,
     "parity_percent": 52
   },
@@ -4384,6 +4384,34 @@
           "status": "in_progress",
           "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
           "note": "Basic Detail Editor toggle registered; full Bitwig list pending."
+        },
+        {
+          "id": "sc-18",
+          "name": "Multisample shortcuts",
+          "status": "planned",
+          "evidence": "",
+          "note": "Pending Bitwig reference screenshots."
+        },
+        {
+          "id": "sc-19",
+          "name": "Browser shortcuts",
+          "status": "planned",
+          "evidence": "",
+          "note": "Pending Bitwig reference screenshots."
+        },
+        {
+          "id": "sc-20",
+          "name": "Note Editor shortcuts",
+          "status": "planned",
+          "evidence": "",
+          "note": "Pending Bitwig reference screenshots."
+        },
+        {
+          "id": "sc-21",
+          "name": "Comping shortcuts",
+          "status": "planned",
+          "evidence": "",
+          "note": "Pending Bitwig reference screenshots."
         }
       ]
     }

@@ -2224,6 +2224,10 @@ fn render_shortcuts_tab(ui: &mut Ui, state: &mut AppState) {
         ("Arranger", &[("Split at Playhead", &["Ctrl+E"])]),
         ("Mixer", &[("Toggle Mixer Panel", &["M"])]),
         ("Detail Editor", &[("Toggle Detail Editor", &["E"])]),
+        ("Multisample", &[]),
+        ("Browser", &[]),
+        ("Note Editor", &[]),
+        ("Comping", &[]),
     ];
 
     let act_q = s.shortcuts_action_filter.trim().to_lowercase();
