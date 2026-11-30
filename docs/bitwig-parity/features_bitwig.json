@@ -35,11 +35,11 @@
     ]
   },
   "summary": {
-    "areas": 29,
-    "features": 725,
-    "done": 380,
-    "in_progress": 15,
-    "planned": 330,
+    "areas": 30,
+    "features": 742,
+    "done": 386,
+    "in_progress": 19,
+    "planned": 337,
     "bugs": 1,
     "parity_percent": 52
   },
@@ -4257,6 +4257,133 @@
           "name": "OpenGrid / hikaru_dsp shim execution bridge",
           "status": "done",
           "evidence": "crates/hikaru_gui/src/project/nitro_shim.rs"
+        }
+      ]
+    },
+    {
+      "id": "shortcuts",
+      "name": "Shortcuts",
+      "bitwig_reference": "Default keyboard mappings and shortcut categories in Settings -> Shortcuts (Bitwig Studio 5.3.13).",
+      "bugs": 0,
+      "features": [
+        {
+          "id": "sc-01",
+          "name": "File shortcuts",
+          "status": "done",
+          "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
+          "note": "Registered all 11 File actions and default keybindings in Dashboard Settings -> Shortcuts."
+        },
+        {
+          "id": "sc-02",
+          "name": "General shortcuts",
+          "status": "done",
+          "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
+          "note": "Registered all General actions and default keybindings in Dashboard Settings -> Shortcuts."
+        },
+        {
+          "id": "sc-03",
+          "name": "Editing shortcuts",
+          "status": "done",
+          "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
+          "note": "Registered all 22 Editing actions and default keybindings in Dashboard Settings -> Shortcuts."
+        },
+        {
+          "id": "sc-04",
+          "name": "Navigation shortcuts",
+          "status": "done",
+          "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
+          "note": "Registered all 28 Navigation actions and default keybindings in Dashboard Settings -> Shortcuts."
+        },
+        {
+          "id": "sc-05",
+          "name": "Selection shortcuts",
+          "status": "done",
+          "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
+          "note": "Registered all 53 Selection actions and default keybindings in Dashboard Settings -> Shortcuts."
+        },
+        {
+          "id": "sc-06",
+          "name": "Help shortcuts",
+          "status": "done",
+          "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
+          "note": "Registered all 5 Help actions and default keybindings in Dashboard Settings -> Shortcuts."
+        },
+        {
+          "id": "sc-07",
+          "name": "Window Management shortcuts",
+          "status": "planned",
+          "evidence": "",
+          "note": "Pending Bitwig reference screenshots."
+        },
+        {
+          "id": "sc-08",
+          "name": "Dialogs shortcuts",
+          "status": "planned",
+          "evidence": "",
+          "note": "Pending Bitwig reference screenshots."
+        },
+        {
+          "id": "sc-09",
+          "name": "Text Editing shortcuts",
+          "status": "planned",
+          "evidence": "",
+          "note": "Pending Bitwig reference screenshots."
+        },
+        {
+          "id": "sc-10",
+          "name": "Search shortcuts",
+          "status": "planned",
+          "evidence": "",
+          "note": "Pending Bitwig reference screenshots."
+        },
+        {
+          "id": "sc-11",
+          "name": "Zooming shortcuts",
+          "status": "planned",
+          "evidence": "",
+          "note": "Pending Bitwig reference screenshots."
+        },
+        {
+          "id": "sc-12",
+          "name": "Project shortcuts",
+          "status": "planned",
+          "evidence": "",
+          "note": "Pending Bitwig reference screenshots."
+        },
+        {
+          "id": "sc-13",
+          "name": "Clip Launcher shortcuts",
+          "status": "planned",
+          "evidence": "",
+          "note": "Pending Bitwig reference screenshots."
+        },
+        {
+          "id": "sc-14",
+          "name": "Panel Management shortcuts",
+          "status": "in_progress",
+          "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
+          "note": "Basic F9/F10/F11 panel toggles registered; full Bitwig list pending."
+        },
+        {
+          "id": "sc-15",
+          "name": "Arranger shortcuts",
+          "status": "in_progress",
+          "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
+          "note": "Basic Split shortcut registered; full Bitwig list pending."
+        },
+        {
+          "id": "sc-16",
+          "name": "Mixer shortcuts",
+          "status": "in_progress",
+          "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
+          "note": "Basic Mixer toggle registered; full Bitwig list pending."
+        },
+        {
+          "id": "sc-17",
+          "name": "Detail Editor shortcuts",
+          "status": "in_progress",
+          "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
+          "note": "Basic Detail Editor toggle registered; full Bitwig list pending."
         }
       ]
     }
