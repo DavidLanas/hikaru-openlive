@@ -37,9 +37,9 @@
   "summary": {
     "areas": 30,
     "features": 746,
-    "done": 386,
+    "done": 388,
     "in_progress": 19,
-    "planned": 341,
+    "planned": 339,
     "bugs": 1,
     "parity_percent": 52
   },
@@ -4311,16 +4311,16 @@
         {
           "id": "sc-07",
           "name": "Window Management shortcuts",
-          "status": "planned",
-          "evidence": "",
-          "note": "Pending Bitwig reference screenshots."
+          "status": "done",
+          "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
+          "note": "Registered all 6 Window Management actions and default keybindings in Dashboard Settings -> Shortcuts."
         },
         {
           "id": "sc-08",
           "name": "Dialogs shortcuts",
-          "status": "planned",
-          "evidence": "",
-          "note": "Pending Bitwig reference screenshots."
+          "status": "done",
+          "evidence": "crates/hikaru_gui/src/views/control_panel.rs",
+          "note": "Registered all 4 Dialogs actions and default keybindings in Dashboard Settings -> Shortcuts."
         },
         {
           "id": "sc-09",

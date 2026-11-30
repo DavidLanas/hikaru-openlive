@@ -2206,8 +2206,26 @@ fn render_shortcuts_tab(ui: &mut Ui, state: &mut AppState) {
                 ("User Guide (Japanese)...", &[]),
             ],
         ),
-        ("Window Management", &[]),
-        ("Dialogs", &[]),
+        (
+            "Window Management",
+            &[
+                ("Decrease GUI Scaling", &[]),
+                ("Full screen", &["F11"]),
+                ("Increase GUI Scaling", &[]),
+                ("Maximize window", &["Ctrl+M"]),
+                ("Minimize window", &["Ctrl+Shift+M"]),
+                ("Restore window", &[]),
+            ],
+        ),
+        (
+            "Dialogs",
+            &[
+                ("Cancel Dialog", &["Escape"]),
+                ("No", &["N"]),
+                ("OK", &["Enter"]),
+                ("Yes", &["Y"]),
+            ],
+        ),
         ("Text Editing", &[]),
         ("Search", &[]),
         ("Zooming", &[]),

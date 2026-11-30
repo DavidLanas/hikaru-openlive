@@ -171,10 +171,10 @@ implementadas o parciales incluyen `evidence` con la ruta del código.
 | .wt | 3 | 3 | 0 | 0 | 0 |
 | .nitro / .nitrobin | 3 | 0 | 0 | 3 | 0 |
 | .nitro | 3 | 3 | 0 | 0 | 0 |
-| Shortcuts | 21 | 6 | 4 | 11 | 0 |
-| **Total** | **746** | **386** | **19** | **341** | **1** |
+| Shortcuts | 21 | 8 | 4 | 9 | 0 |
+| **Total** | **746** | **388** | **19** | **339** | **1** |
 
-Paridad global: **386 / 746 = 52 %**.
+Paridad global: **388 / 746 = 52 %**.
 
 ### Bugs abiertos
 
