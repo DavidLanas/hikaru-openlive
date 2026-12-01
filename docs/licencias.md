@@ -187,3 +187,51 @@ del fork no le impide a uno reusar el codigo original.
       - `vst3-host` -> `LGPL-2.1-or-later`
       - `gpui-pre` -> `LGPL-3.0-or-later`
       - `gpui-pre-linux` -> `LGPL-3.0-or-later`
+
+---
+
+## 4. Assets y codigo grafico adaptados de [Lemon Studio](https://github.com/ItsAlphaNeon/Lemon-Studio)
+
+Lemon Studio es un DAW libre escrito en Rust, distribuido bajo
+**GPL-3.0-or-later**, copyright *ItsAlphaNeon and the Lemon Studio
+contributors*. Varias piezas de la interfaz de Hikaru OpenLive derivan de su
+codigo y de su kit visual.
+
+La GPLv3 y la AGPLv3 son compatibles en un solo sentido: la seccion 13 de la
+GPLv3 permite combinar obra GPLv3 con obra AGPLv3, y la obra combinada se
+distribuye bajo AGPLv3. La atribucion a Lemon Studio y a los autores originales
+se conserva en la cabecera de cada archivo derivado.
+
+| Elemento en Hikaru | Origen en Lemon Studio | Licencia del original |
+|---|---|---|
+| `crates/hikaru_gui/src/ui/icons.rs` | `crates/os-ui/src/tabler.rs` (Tabler Icons 3.31.0) | MIT (Tabler) / GPL-3.0-or-later (Lemon) |
+| `crates/hikaru_gui/src/ui/meters.rs` | `crates/os-app/src/meters.rs` | GPL-3.0-or-later |
+| `crates/hikaru_gui/src/ui/fonts.rs` | kit tipografico `os-ui` (familia Barlow) | SIL Open Font License 1.1 |
+| `crates/hikaru_gui/src/ui/bitwig_kit.rs` | arquitectura del kit de widgets | GPL-3.0-or-later (inspiracion; implementacion propia) |
+
+Los avisos de los componentes de terceros que viajan dentro de esos archivos ya
+estan en el repo:
+
+- `crates/hikaru_gui/assets/icons/TABLER-LICENSE.txt` (MIT, Paweł Kuna).
+- `crates/hikaru_gui/assets/fonts/Barlow/OFL.txt` (SIL OFL 1.1).
+
+### Assets 3D y graficos
+
+Los assets 3D de dispositivos y parte de la iconografia visual derivan de los
+assets de Lemon Studio, que tambien estan bajo **GPL-3.0-or-later**. Al
+distribuirse junto con la aplicacion quedan cubiertos por la AGPLv3 de la obra
+combinada, pero la atribucion y el aviso de licencia original se mantienen:
+
+> 3D device assets derived from Lemon Studio
+> (https://github.com/ItsAlphaNeon/Lemon-Studio), GPL-3.0-or-later,
+> Copyright (C) ItsAlphaNeon and the Lemon Studio contributors.
+
+### Obligaciones
+
+- Conservar la atribucion en las cabeceras de los archivos derivados.
+- Entregar el codigo fuente completo de Hikaru OpenLive (obligacion AGPLv3).
+- No relicenciar como AGPL los archivos originales de Lemon Studio que se
+  distribuyan sin modificacion: la oferta GPL-3.0-or-later del upstream sigue
+  disponible para cualquiera que reciba una copia.
+- Si se re-vendoriza o se copia codigo nuevo de Lemon Studio, revisar primero
+  que siga bajo GPL-3.0-or-later y actualizar esta tabla.

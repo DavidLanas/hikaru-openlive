@@ -1,246 +1,324 @@
 # Hikaru OpenLive
 
-> DAW modular, libre y multiplataforma en Rust para producción musical en vivo y en directo.
-> **Alternativa FOSS e independiente a Ableton Live y Bitwig Studio.** *(En desarrollo activo)*
+![Hikaru OpenLive](assets/hikaru-openlive-banner-1.png)
+
+[![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
+
+**Un DAW modular y libre escrito en Rust para performance en vivo y composición.**
+Alternativa FOSS e independiente a Ableton Live y Bitwig Studio. En desarrollo
+activo.
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPLv3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
-[![Rust](https://img.shields.io/badge/rust-1.97%2B-orange.svg)](https://www.rust-lang.org)
-[![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20FreeBSD-lightgrey.svg)](#compilación-rápida-linux--debian--ubuntu)
-[![GUI: egui 0.31 + wgpu 24.0.5 + naga 24.0.0 + wgsl](https://img.shields.io/badge/GUI-egui%200.31%20%2B%20wgpu%2024.0.5%20%2B%20naga%2024.0.0%20%2B%20wgsl-6E4AFF.svg)](https://github.com/emilk/egui)
+[![Rust](https://img.shields.io/badge/rust-stable-orange.svg)](https://www.rust-lang.org)
+[![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Windows-lightgrey.svg)](#soporte-de-plataformas)
+[![GUI: egui 0.31 + wgpu 24.0.5 + naga 24.0.0 + WGSL](https://img.shields.io/badge/GUI-egui%200.31%20%2B%20wgpu%2024.0.5%20%2B%20naga%2024.0.0%20%2B%20WGSL-6E4AFF.svg)](https://github.com/emilk/egui)
 [![Audio: CPAL](https://img.shields.io/badge/Audio-CPAL%200.18.2-green.svg)](https://github.com/RustAudio/cpal)
 
-**Hikaru OpenLive** es una estación de trabajo de audio digital (DAW) diseñada para **actuaciones en vivo, lanzamiento de clips en tiempo real y composición lineal**. Construido completamente en Rust, ofrece un motor de audio de ultra baja latencia sin asignaciones de memoria dinámicas en el hilo crítico.
+**2.24.0** · 746 features de Bitwig relevadas · 54% de paridad · 1 bug abierto
 
 ---
 
-## 📸 Vista Previa
+## Qué es Hikaru OpenLive
 
-### Arranger View
-![Arranger View](assets/screenshots/arranger-view.png)
-*Línea de tiempo para composición tradicional, edición de pistas y arreglo lineal.*
+Hikaru OpenLive es un DAW independiente escrito en Rust, construido alrededor de
+dos espacios de trabajo que comparten un único motor de audio en tiempo real:
 
-### Session Matrix
-![Session Matrix](assets/screenshots/session-matrix.png)
+- **OpenLive** — matriz de sesión y clip launcher para performance en vivo.
+- **OpenStudio** — arreglador lineal para composición.
 
-### Piano Roll (bugueado)
-![Piano Roll](assets/screenshots/piano-roll-bugged-1.png)
-*Edición de notas MIDI — actualmente bugueado, WIP.*
+Cada espacio de trabajo tiene su propio formato de proyecto: `.oplf` para OpenLive
+y `.opsf` para OpenStudio. Los dos crates de formato son LGPL-3.0-or-later, así
+que otros DAWs pueden leer y escribir proyectos de Hikaru sin abrir el motor
+AGPL.
 
-### Arranger (OpenWavetable)
-![Arranger](assets/screenshots/arranger-view-with-colored-wavetables.png)
-*Línea de tiempo lineal con devices OpenWavetable.*
-*Grilla de clips al estilo Ableton/Bitwig para disparo cuantizado de escenas y waveforms en tiempo real.*
+El proyecto empezó como **Hikaru OpenStudio** y pasó a llamarse **Hikaru
+OpenLive** cuando la performance en vivo se volvió el foco. OpenStudio no es una
+aplicación aparte ni un build legacy: es el segundo espacio de trabajo del mismo
+motor.
 
-### Acerca de
-![Acerca de](assets/screenshots/about.png)
-*Información del proyecto, créditos y enlaces.*
+### Qué no es
 
----
+Hikaru OpenLive **no** es un crack de Bitwig ni de Ableton, ni una skin, ni un
+wrapper, ni una forma de correr software propietario sin pagarlo. No comparte
+código con ninguno de los dos y no está afiliado, patrocinado ni respaldado por
+Bitwig GmbH ni por Ableton AG.
 
-## 🚀 Características Principales
+### Qué significa "paridad con Bitwig"
 
-- **Session Matrix (Live Workflow):** Lanzamiento de clips por escenas, cuantización rígida y triggers instantáneos.
-- **Arranger View:** Edición en línea de tiempo paralela a la matriz de sesión.
-- **Motor de Audio sin Bloqueos:** Hilo de audio en tiempo real impulsado por CPAL y secuenciador sample-accurate.
-- **DSP & Sintesis Nativa:** Racks de efectos (filtros, flanger, phaser) y generador wavetable integrado (OpenWavetable).
-- **Piano Roll:** Edición de notas MIDI (bugeado, WIP).
-- **Arranger:** Vista de línea de tiempo lineal con devices OpenWavetable.
----
+Bitwig Studio 5.3.13 es nuestro **benchmark de paridad, no nuestra identidad**.
+Estudiamos cómo se comportan sus flujos de trabajo, los escribimos como
+especificaciones y después implementamos esas especificaciones desde cero en
+Rust. El seguimiento vive en [`docs/bitwig-parity/`](docs/bitwig-parity/README.md),
+con 746 features catalogadas en 30 áreas y un estado auditable para cada una.
 
-## 🧭 Dirección del Proyecto: Ingeniería Inversa a Bitwig Studio
+Ese proceso es ingeniería inversa de verdad, y produce artefactos reales: Hikaru
+puede leer y escribir archivos `.bwtemplate` nativos de Bitwig porque el formato
+de cable `BtWg` fue revertido y documentado, no porque enlace código propietario.
+Ver [`bwtemplate-btwg-implementation.md`](docs/bitwig-parity/bitwig-project-file/bwtemplate-btwg-implementation.md).
 
-Hacemos un **llamado de atención** a la comunidad de audio open-source: el objetivo del **Hikaru OpenLive** es realizar una **ingeniería inversa de Bitwig Studio**.
+### En qué se diferencia
 
-¿Por qué Bitwig? Porque la falta de programas **libres y de código abierto (FOSS)** que permitan **"loopear"** como los privativos — Ableton Live y Bitwig Studio — y sobre todo no hay un programa libre que se acerque a Bitwig, que tiene el workflow de live looping / session view / clip launching más profundo del mundo.
+| | Bitwig Studio 6.x / Ableton | Hikaru OpenLive |
+|---|---|---|
+| Licencia | Propietaria | AGPL-3.0-or-later |
+| Código fuente | Cerrado | Público, en Rust |
+| CPU mínima | **AVX2 obligatorio desde Bitwig 6.0** ([fuente](https://bitwig.com/support/technical_support/system-requirements-1)) | **Sin requisito de AVX/AVX2**; corre en CPUs previas a Haswell, como un i3-3110M |
+| Formatos de proyecto | Binarios propietarios | `.oplf` / `.opsf`, crates LGPL-3.0 |
+| Interoperabilidad | N/A | Import/export nativo de `.bwtemplate` (BtWg 5.1.7) por RE documentada |
+| Automatización por agentes y CLI | Ninguna | CLI nativa + puerto MCP |
+| Dispositivos | Propietarios | OpenWavetable, OpenGrid, OpenPoly, OpenSpectral, OpenPhaser |
 
-Ableton y Bitwig perfeccionaron los workflows de looping en vivo, clip launching y performance en tiempo real, y la comunidad open-source no pudo alcanzarlos. **Hikaru OpenLive es nuestra respuesta**: un DAW libre y open-source construido para hacer **ingeniería inversa** sobre esos workflows privativos y re-implementarlos desde cero en Rust — session matrix, arranger, DSP, motor realtime — sin depender de nada de código cerrado.
+> El host en sí no exige AVX ni AVX2. Los plugins de terceros que se carguen en
+> Hikaru pueden tener sus propios requisitos de CPU.
 
-Si querés ayudarnos a darle forma a esa dirección: esta es la **north star**. 🚀
-
-### Bitwig está haciendo obsolescencia programada
-
-**Bitwig está practicando obsolescencia programada sobre ciertos procesadores de Intel** (como el mío actual, un i3-3110m).
-
-El punto: **Hikaru OpenLive no exige un procesador de la NASA** y **no cuesta un carajo**, mientras que **Bitwig sale tres hipotecas, un huevo y la mitad del otro**, y encima, aunque gastes toda tu guita en una licencia de Bitwig, **ellos pueden revocarte la licencia en cualquier momento** (legalmente, no es tuya).
-
-Además, Bitwig utiliza los **sets de instrucciones** (como AVX1 y AVX2, y los que sean) como excusa para **prohibirte usar Bitwig en un procesador "viejo"**.
-
----
-
-### 🔧 Ingeniería Inversa Aceptada: Ghidra, REA y el Puerto MCP del Hikaru OpenLive
-
-La **ingeniería inversa** de software propietario está **explícitamente aceptada** acá. Aceptamos:
-
-* **Ghidra** — la suite de ingeniería inversa open source.
-* **REA** — nuestro pipeline de ingeniería inversa (OpenCode + Frida/Ghidra) para entrar a binarios cerrados.
-* **El propio puerto MCP del Hikaru OpenLive** — el puente que convierte código legacy cerrado (C/C++, JUCE, Steinberg SDK) en pseudocódigo en Rust legible que agentes de IA (Claude Code, OpenCode, Cursor, Kimi Code, Google Antigravity, etc.) pueden consumir.
-
-Aplicado a plugins propietarios como **Serum 1 y 2**, **reFX Nexus**, **UZU (spectral phaser propietario)** y otros instrumentos/efectos legacy escritos en C/C++, para que ese conocimiento se convierta en **software libre y de código abierto** (Rust) para toda la comunidad — bajo los mismos términos AGPLv3.
-
-### Puerto MCP del Hikaru OpenLive
-
-El **puerto MCP del Hikaru OpenLive** no es solo para ingeniería inversa: también sirve para **conectar el Hikaru OpenLive a agentes de IA** como **Claude Code, OpenCode** o cualquier IA agéntica por CLI.
-
-También sirve para **desarrollo**: analizar bugs, agregar features, refactorizar, etc.
-
-Y a futuro, para **producir música**: por ejemplo, que **Google Antigravity** (por tirar un ejemplo) te genere un archivo **Hikaru OpenStudio File (`.opsf`)** con todos los samples, audio clips y MIDI clips bien puestos, con estructura y todo.
-
-Esto es **mil veces mejor que Suno/Udio**, que no saben hacer un tema de dubstep como la gente: llenos de artefactos y ruidos blancos autopercebidos como growls y basses grosos. Basta de ese mamarracho para el Bass Music (Dubstep, Future Riddim, Hi-Tech, Future Bass, etc.). Con el Hikaru OpenLive + un agente de IA, el control es total y el resultado es real.
+El argumento largo — por qué existe este proyecto, cómo se ve la obsolescencia
+programada desde adentro y cómo se usa la ingeniería inversa acá — está en
+[`docs/vision.md`](docs/vision.md).
 
 ---
 
-## 🛠️ Compilación Rápida (Linux)
+## Estado
+
+| | |
+|---|---|
+| Versión | 2.24.0 |
+| Referencia de Bitwig | Studio 5.3.13, revisión 161983 |
+| Features hechas | 402 / 746 (**54%**) |
+| En progreso | 15 |
+| Planeadas | 329 |
+| Bugs abiertos | 1 |
+| Última auditoría | 2026-11-22 |
+
+<p align="center">
+  <a href="docs/bitwig-parity/parity-detail.svg">
+    <img src="docs/bitwig-parity/status.svg" width="680" alt="Treemap de paridad de features de Hikaru OpenLive contra Bitwig Studio 5.3.13">
+  </a>
+  <br>
+  <sub>Hacé clic en la figura para abrir <a href="docs/bitwig-parity/parity-detail.svg">parity-detail.svg</a>, el póster que nombra cada feature hecha, en progreso y pendiente.</sub>
+</p>
+
+El catálogo es [`docs/bitwig-parity/features_bitwig.json`](docs/bitwig-parity/features_bitwig.json);
+la evidencia está en la [auditoría de paridad](docs/bitwig-parity/bitwig-5.3.13-parity-audit.md).
+Los dos SVG los regenera [`generate_status.py`](docs/bitwig-parity/generate_status.py)
+en cada push a `main`.
+
+---
+
+## Capturas
+
+| Matriz de sesión | OpenPoly |
+|---|---|
+| ![Matriz de sesión con clips de audio y panel de dispositivos](assets/screenshots/clip-launcher.png) | ![Rack de dispositivos OpenPoly](assets/screenshots/openpoly.png) |
+| *Disparo de escenas, clips de audio y panel de dispositivos por pista.* | *Oscilador wavetable, filtro pasa-bajos, ADSR y note FX en un solo rack.* |
+| **OpenGrid** | **Dashboard** |
+| ![Patching modular con OpenGrid](assets/screenshots/opengrid.png) | ![Dashboard con selector de espacio de trabajo](assets/screenshots/dashboard.png) |
+| *Patching modular a frecuencia de audio.* | *Cambio entre los espacios de trabajo OpenLive y OpenStudio.* |
+
+---
+
+## Características
+
+- **Motor de audio sin bloqueos.** Hilo de tiempo real sobre CPAL, secuenciador
+  sample-accurate, 960 PPQN, sin asignaciones dinámicas en el camino crítico y
+  denormales aplanados.
+- **OpenLive.** Matriz de sesión, escenas, disparo de clips cuantizado y una
+  máquina de estados de clip gobernada desde el hilo de audio.
+- **OpenStudio.** Arreglador lineal: línea de tiempo, edición de pistas y
+  disposición de clips.
+- **Dispositivos nativos.** OpenWavetable, OpenGrid, OpenPoly, OpenSpectral,
+  OpenPhaser, más filtros, flanger, phaser, ADSR y note FX.
+- **Host de plugins.** VST3 y CLAP.
+- **Formatos de archivo.** `.oplf`, `.opsf`, `.bwtemplate` nativo de Bitwig e
+  intercambio `DAWproject`.
+- **UI por GPU.** egui 0.31 sobre wgpu 24.0.5 y Naga WGSL, con renderizado SDF
+  instanciado.
+- **CLI y MCP.** El mismo binario abre la GUI, inspecciona y valida archivos de
+  proyecto, o levanta un servidor Model Context Protocol para agentes de IA.
+- **Corre en hardware viejo.** Sin requisito de AVX ni AVX2 en el host.
+
+---
+
+## Arquitectura
+
+```
++-------------------------------------------------------------------------------+
+|                             hikaru_gui (egui + wgpu)                          |
+|  [Matrix View]     [Playlist Arranger]       [Piano Roll & Velocity Lane]     |
+|         │                   │                             │                   |
+|         └───────────────────┴─────────────────────────────┘                   |
+|                                     │                                         |
+|                               AudioProxy                                      |
+|                                     │                                         |
++─────────────────────────────────────┼─────────────────────────────────────────+
+                                      │ Commands & Sync
++─────────────────────────────────────▼─────────────────────────────────────────+
+|                        hikaru_audio_engine (Audio Thread)                     |
+|  [Transport & Clock] ──► [Sequencer & Clips] ──► [Synth / Sampler / VST Node] |
+|                                                        │                      |
+|                                                  Master Output                |
++───────────────────────────────────────────────────────────────────────────────+
+```
+
+| Crate | Responsabilidad | Licencia |
+|---|---|---|
+| `hikaru_core`, `hikaru_transport`, `hikaru_sequencer`, `hikaru_midi` | Tipos de audio, reloj musical (960 PPQN), máquina de estados de clip, MIDI | AGPL-3.0-or-later |
+| `hikaru_audio_engine`, `hikaru_dsp` | Mezcla en tiempo real, scheduling de voces, DSP | AGPL-3.0-or-later |
+| `hikaru_plugin_host` | Host de VST3/CLAP | AGPL-3.0-or-later |
+| `hikaru_gui`, `hikaru_render` | Interfaz egui + wgpu, renderer offscreen | AGPL-3.0-or-later |
+| `hikaru_cli`, `hikaru_mcp`, `hikaru_mcp_port` | Consola, servidor MCP y puente para agentes | AGPL-3.0-or-later |
+| `hikaru_project_file`, `hikaru_openlive_file`, `hikaru_openstudio_file` | Formatos `.oplf` / `.opsf` | LGPL-3.0-or-later |
+| `hikaru_audio_drivers` | Drivers de audio | LGPL-3.0-or-later |
+
+---
+
+## Soporte de plataformas
+
+| Plataforma | Estado | Notas |
+|---|---|---|
+| Linux x86_64 | Soportado | Plataforma de desarrollo |
+| Windows x86_64 | Cross-compilado | Build GNU desde Linux, probado bajo Wine; se agradece testing nativo |
+| macOS | Sin probar | Sin binarios ni CI |
+| FreeBSD | Planeado | Bloqueado: no hay toolchain de cross-compilación práctico desde Linux; requiere host o VM FreeBSD |
+
+---
+
+## Compilar y ejecutar
+
+### Linux (Debian/Ubuntu)
 
 ```bash
-# Dependencias base (Debian/Ubuntu)
-sudo apt update && sudo apt install -y build-essential pkg-config git libasound2-dev libx11-dev libgl1-mesa-dev
+sudo apt update && sudo apt install -y build-essential pkg-config git \
+    libasound2-dev libx11-dev libgl1-mesa-dev
 
-# Clonar y ejecutar
 git clone https://github.com/hikarucorporation/hikaru-openlive.git
 cd hikaru-openlive
 cargo run --release -p hikaru_gui
-
 ```
 
-## 🛠️ Compilación para un Release Completo (Linux)
+Sin argumentos el binario abre la GUI. Los caminos de CLI y MCP nunca inicializan
+la ventana ni el motor de audio.
 
-En la carpeta raíz de tu proyecto (ej; `/miyu-shrine-workspace/*`)
+### Build de release
 
 ```bash
 cargo build --release --bin hikaru_openlive
 ```
 
-### Crear un ejecutable `release-debug`
+Para un build de release con símbolos de debug (misma velocidad, panics legibles):
 
 ```bash
 cargo run --profile release-debug -p hikaru_gui
 ```
 
----
-
-## Compilación Cruzada para Windows (Cross-compilation)
-
-Hikaru OpenLive puede compilarse directamente desde Linux para generar el ejecutable nativo de Windows (`.exe`) utilizando el target GNU de Rust.
-
-### Requisitos previos
-
-Asegurate de tener instalado el toolchain y el linker cruzado en Debian/Ubuntu:
+### Windows (cross-compilación desde Linux)
 
 ```bash
-# Instalar el toolchain de Rust para Windows x86_64
 rustup target add x86_64-pc-windows-gnu
-
-# Instalar el compilador MinGW-w64
 sudo apt update && sudo apt install gcc-mingw-w64-x86-64
 
-```
-
-### Compilación
-
-Para generar el ejecutable optimizado de producción:
-
-```bash
 cargo build --release --target x86_64-pc-windows-gnu -p hikaru_gui
-
 ```
 
-El binario resultante se encontrará en:
-`target/x86_64-pc-windows-gnu/release/hikaru_gui.exe`
+El binario queda en `target/x86_64-pc-windows-gnu/release/hikaru_gui.exe` y se
+puede probar con
+`wine target/x86_64-pc-windows-gnu/release/hikaru_gui.exe`.
 
-### Pruebas en Linux (Wine)
-
-Podés probar el ejecutable `.exe` directamente usando Wine:
+### Página de manual
 
 ```bash
-wine target/x86_64-pc-windows-gnu/release/hikaru_gui.exe
+make man-install-user        # usuario actual, sin root
+sudo make man-install PREFIX=/usr
+man hikaru_openlive
 ```
 
----
-
-### 🗺️ Roadmap & Próximos Pasos: Ingeniería Inversa a Bitwig (legacy Java/C++ → Rust)
-
-1. **Clip Launcher (Session Matrix)**: disparo cuantizado de escenas, lanzamiento de clips y waveforms en tiempo real — el workflow en vivo más profundo de Bitwig. **[EN CURSO]**
-2. **Playlist**: arreglo de clips, escenas, follow actions, looping — el lado de session view de Bitwig.
-3. **Vistas Arrange / Mix / Edit**: línea de tiempo lineal, consola de mixer, vista de edición — layout, paneles y posición de botones reverse-engineered.
-4. **Piano Roll & editor MIDI**: edición de notas, clips y control rítmico. **[EN CURSO]**
-5. **Mixer & DSP rack**: canales, filtros, flanger, phaser, wavetable/espectral — desde instrumentos propietarios. **[EN CURSO]**
-6. **Ingeniería inversa de plugins propietarios**: Serum 1 y 2, reFX Nexus, UZU (spectral phaser) — convertir legacy C/C++/JUCE a Rust. **[EN CURSO]**
-7. **Clips de automatización**: estilo Bitwig/FL Studio, modulación en tiempo real.
-8. **Hardware & MIDI mapping**: controladores, input físico, timestretching en tiempo real, arreglos de bugs.
-9. **UI por GPU (gpui-kit)**: mantener el look & feel de DAW propietario con software libre y open source. **[LISTO]**
+La página canónica es [`crates/hikaru_cli/man/hikaru_openlive.1`](crates/hikaru_cli/man/hikaru_openlive.1);
+un test la mantiene sincronizada con la gramática real de la CLI.
 
 ---
 
-# Nota: Creo que poner GPUI Kit a todo en vez de mejorar lo que tenía en **egui** fue una idea parcialmente de mierda XD
+## Línea de comandos
 
-![meme](assets/gauss-wojak-joda-2.jpeg)
+```bash
+hikaru_openlive new set.oplf        # crear un proyecto
+hikaru_openlive inspect set.oplf    # volcar la estructura como JSON
+hikaru_openlive validate set.oplf   # validar un archivo de proyecto
+hikaru_openlive mcp status          # inspeccionar el puerto MCP
+```
 
-PD: cambiamos todo a egui + wgpu + wgsl/naga + renders 3D robados de Lemon Studio, que también es software libre...  GORDO MENTIROSO XD jajaj
+Ver [`docs/hikaru-openlive-cli/`](docs/hikaru-openlive-cli/hikaru-openlive-cli-README.md)
+y [`docs/hikaru-mcp-port/`](docs/hikaru-mcp-port/ESTADO-IMPLEMENTACION.md).
 
-## 👥 Comunidad y Colaboradores
+---
 
-Estamos **buscando contribuyentes** para seguir impulsando el desarrollo de **Hikaru OpenLive**! 🙌
+## Desarrollo
 
-Un agradecimiento especial a los gordos contribuyentes y a la comunidad de software libre que apoyan el desarrollo de **Hikaru OpenLive**:
+```bash
+make help                              # todos los objetivos disponibles
+cargo fmt --all                        # formateo
+cargo clippy --workspace --all-targets # lints
+cargo test --workspace                 # tests
+make test                              # suite de tests de la CLI
+python3 docs/bitwig-parity/generate_status.py --check  # paridad al día
+```
 
-* **Contributors:** [Ver lista de contribuyentes directos](https://github.com/hikarucorporation/hikaru-openlive/graphs/contributors)
-* **Forks y derivados:** [Explorar forks de la comunidad](https://github.com/hikarucorporation/hikaru-openlive/network/members)
+`make status` regenera los SVG de paridad; `make status-watch` lo hace en cada
+guardado del catálogo de features.
 
-Creadores:
+---
 
-* 🔵 [Hikaru Corporation](https://github.com/hikarucorporation)
-* 🔴 [DTG](https://github.com/doujintechnologicsgroup)
-* 🤖 [OpenCode](https://github.com/opencode-agent)
-* 🤖 Google Antigravity (Gemini 3.8 Flash & Gemini 4 Argon, cuando sus tokens no se fuman como un pedo en la mano XD)
+## Documentación
 
-### 🤝 Se Buscan Contribuyentes de Código
+| Documento | Contenido |
+|---|---|
+| [`docs/bitwig-parity/`](docs/bitwig-parity/README.md) | Catálogo de features, auditoría y figuras de paridad |
+| [`docs/bitwig-parity/bitwig-project-file/`](docs/bitwig-parity/bitwig-project-file/bwtemplate-btwg-implementation.md) | Ingeniería inversa de `.bwtemplate` y `BtWg` |
+| [`docs/hikaru-project-files/`](docs/hikaru-project-files/hikaru-openlive-file/OPLF-README.md) | Formatos `.oplf` y `.opsf` |
+| [`docs/hikaru-openlive-cli/`](docs/hikaru-openlive-cli/hikaru-openlive-cli-README.md) | Gramática y salida de la CLI |
+| [`docs/hikaru-mcp-port/`](docs/hikaru-mcp-port/ESTADO-IMPLEMENTACION.md) | Arquitectura y estado del puerto MCP |
+| [`docs/hikaru-plugin-host/`](docs/hikaru-plugin-host/README.md) | Host de VST3/CLAP |
+| [`docs/hikaru-native-plugins/`](docs/hikaru-native-plugins/) | Documentación de dispositivos nativos |
+| [`docs/hikaru-openlive-multiplayer/`](docs/hikaru-openlive-multiplayer/README.md) | Diseño del modo multijugador |
+| [`docs/reverse-engineering/`](docs/reverse-engineering/) | Notas de ingeniería inversa |
+| [`docs/vision.md`](docs/vision.md) | Por qué la paridad con Bitwig, hardware, IA y licencias |
 
-Estamos en la búsqueda activa de **nuevos contribuyentes** para el código en **Rust** de **Hikaru OpenLive**! Si querés meterte al motor de audio en tiempo real, al Rust sin bloques, al DSP, al rendering GPU o a la integración de hardware — esta es tu invitación.
+---
 
-* **¡Los Pull Requests son más que bienvenidos!** (Soporte MIDI, controladores físicos, timestretching y arreglos de bugs son prioridad total).
+## Contribuir
 
-### 🤖 Issues Asistidas por IA: Con o Sin Agentes
+Los pull requests son bienvenidos: mapeo de controladores MIDI, soporte de
+hardware, time-stretching en tiempo real y arreglos de bugs son las prioridades
+actuales.
 
-**Aceptamos todo tipo de issues**, ya sean escritas por un humano o generadas con la ayuda de un agente de IA como:
+Aceptamos issues escritos por humanos o por agentes de IA. Si un agente te
+ayudó a triagear, reproducir o arreglar algo, abrí el issue igual — sus logs y
+propuestas sirven. Los issues escritos por humanos son igual de válidos.
 
-* Claude Code
-* OpenCode
-* Cursor
-* Kimi Code
-* Google Antigravity
-* ...o cualquier otro agente de IA que prefieras (Codex, Gemini CLI, Qwen Code, DeepSeek, Copilot, etc.).
+- [Contribuyentes](https://github.com/hikarucorporation/hikaru-openlive/graphs/contributors)
+- [Forks y derivados](https://github.com/hikarucorporation/hikaru-openlive/network/members)
 
-Eso incluye bugs, feature requests, reproducciones y Pull Requests — **con o sin agentes de IA**. Si un agente de IA te ayudó a detectar, reproducir o incluso arreglar algo, **abrí el issue igualmente**: los hallazgos, logs o propuestas del agente son más que bienvenidos. Los issues escritos por humanos son igual de válidos y siempre se aceptan.
+---
 
-No dudes y no filtres: abrí el issue como se haya creado. Si es válido, es válido. 🚀
+## Créditos
 
-## ⭐ Historial de Estrellas
+- [PixelSoftwareStudios](https://github.com/PixelSoftwareStudios) por listar
+  Hikaru OpenLive en [remade.wiki](https://remade.wiki/projects/hikaru-openlive/).
+- [Lemon Studio](https://github.com/ItsAlphaNeon/Lemon-Studio) por los assets 3D
+  de dispositivos (GPL-3.0-or-later).
+- Hikaru Corporation, DTG y la comunidad de software libre.
 
-[![Gráfico de Historial de Estrellas](https://api.star-history.com/svg?repos=hikarucorporation/hikaru-openlive&type=Date)](https://star-history.com/#hikarucorporation/hikaru-openlive&Date)
+[![Gráfico de historial de estrellas](https://api.star-history.com/svg?repos=hikarucorporation/hikaru-openlive&type=Date)](https://star-history.com/#hikarucorporation/hikaru-openlive&Date)
 
 ---
 
 ## Licencia
 
-Este programa es software libre bajo los términos de la **GNU Affero General Public License (AGPLv3)**. Ver [`LICENSE`](https://www.gnu.org/licenses/agpl-3.0.en.html) para más detalles.
+Hikaru OpenLive es software libre bajo la **GNU Affero General Public License
+v3** (AGPL-3.0-or-later). Ver [`LICENSE`](LICENSE).
 
-Las librerías de formato de archivo y de drivers de audio (`hikaru_project_file`, `hikaru_openlive_file`, `hikaru_openstudio_file`, `hikaru_audio_drivers`) son **LGPL-3.0-or-later** para que DAWs de terceros las puedan usar sin abrir el motor. El texto de la licencia está en [`LICENSE-LGPL-3.0`](LICENSE-LGPL-3.0).
+Los crates de formato de archivo y de drivers de audio (`hikaru_project_file`,
+`hikaru_openlive_file`, `hikaru_openstudio_file`, `hikaru_audio_drivers`) son
+**LGPL-3.0-or-later**, para que DAWs de terceros puedan usarlos sin abrir el
+motor. Ver [`LICENSE-LGPL-3.0`](LICENSE-LGPL-3.0).
 
-El proyecto vendoriza tres crates de terceros con sus propias licencias: `gpui-pre` / `gpui-pre-linux` (Zed, **Apache-2.0** upstream, relicenciado acá a **LGPL-3.0-or-later**) y `vst3-host` (**MIT** upstream, relicenciado acá a **LGPL-2.1-or-later**). El mapa completo de licencias y los `NOTICE` por crate están en [`docs/licencias.md`](docs/licencias.md).
-
----
-
-### 🛡️ Nota sobre el Desarrollo y Licencia (GNU AGPLv3)
-
-A los de la comunidad que lloran *"AI Slop"* solo por usar LLMs/OpenCode para traducir arquitectura y visión de diseño a código funcional en Rust: 
-
-> **Hikaru OpenLive / OpenStudio es 100% Software Libre bajo la licencia GNU AGPLv3.** (como dice anteriormente arriba)
-
-Esto significa que:
-1. Podés usarlo, estudiarlo, modificarlo, redistribuirlo e incluso comercializarlo o montarlo en servicios Cloud.
-2. **NO SEAS RATA:** Si utilizás código de Hikaru OpenLive para un servicio en la nube (tipo Ableton Cloud, FL Studio Web, Splice o plataformas SaaS), la AGPLv3 te **exige explícitamente liberar el código fuente de tus modificaciones** a la comunidad.
-3. No hace falta que liberes la infraestructura privativa de tu servidor, pero **CUALQUIER cambio, wrapper, binding a nivel kernel/OS o adaptación del motor de Hikaru OpenLive DEBE SER PUBLICADO** bajo la misma licencia. La tivoización y el código cerrado en la nube están estrictamente prohibidos.
-
-Si no entendiste cómo funciona el software libre bajo AGPLv3 ni cómo la inteligencia artificial se usa como un compilador de ideas de alto nivel... la culpa no es del código, es tuya como sysadmin irresponsable XD. 🚀
-
----
+Los assets de terceros y los crates vendorizados conservan sus propias licencias.
+El mapa completo está en [`docs/licencias.md`](docs/licencias.md).
