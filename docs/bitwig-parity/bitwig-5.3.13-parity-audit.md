@@ -146,7 +146,7 @@ implementadas o parciales incluyen `evidence` con la ruta del código.
 | Transport & Sync | 17 | 12 | 1 | 4 | 0 |
 | Group Tracks & Routing | 22 | 15 | 1 | 6 | 0 |
 | Time-stretching & Audio | 25 | 14 | 2 | 9 | 0 |
-| Built-in Devices & FX | 150 | 22 | 2 | 126 | 0 |
+| Built-in Devices & FX | 150 | 23 | 1 | 126 | 0 |
 | Modulators | 43 | 43 | 0 | 0 | 0 |
 | Grid Devices | 228 | 97 | 0 | 131 | 0 |
 | Mixer & I/O | 27 | 19 | 0 | 8 | 0 |
@@ -172,9 +172,9 @@ implementadas o parciales incluyen `evidence` con la ruta del código.
 | .nitro / .nitrobin | 3 | 0 | 0 | 3 | 0 |
 | .nitro | 3 | 3 | 0 | 0 | 0 |
 | Shortcuts | 21 | 21 | 0 | 0 | 0 |
-| **Total** | **746** | **401** | **16** | **329** | **1** |
+| **Total** | **746** | **402** | **15** | **329** | **1** |
 
-Paridad global: **401 / 746 = 54 %**.
+Paridad global: **402 / 746 = 54 %**.
 
 ### Bugs abiertos
 

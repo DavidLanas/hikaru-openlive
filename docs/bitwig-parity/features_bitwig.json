@@ -37,8 +37,8 @@
   "summary": {
     "areas": 30,
     "features": 746,
-    "done": 401,
-    "in_progress": 16,
+    "done": 402,
+    "in_progress": 15,
     "planned": 329,
     "bugs": 1,
     "parity_percent": 54
@@ -893,9 +893,9 @@
         {
           "id": "dv-026",
           "name": "Dynamics",
-          "status": "in_progress",
+          "status": "done",
           "evidence": "crates/hikaru_dsp/src/effects/open_dynamics.rs, crates/hikaru_gui/src/views/hikaru_native_plugins/hikaru_opendynamics/mod.rs, crates/hikaru_audio_engine/src/lib.rs",
-          "note": "Hikaru OpenDynamics (dual-band Low/High + Track Sidechain PRE/POST + Sc FX); pending OBS visual/DSP refinement."
+          "note": "Hikaru OpenDynamics (dual-band Low/High + Track Sidechain PRE/POST + Sc FX)."
         },
         {
           "id": "dv-027",
