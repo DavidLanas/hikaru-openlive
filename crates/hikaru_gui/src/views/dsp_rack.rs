@@ -10,6 +10,7 @@ use crate::ui::icons;
 use crate::views::hikaru_native_plugins::hikaru_bit8;
 use crate::views::hikaru_native_plugins::hikaru_freq_shifter_plus;
 use crate::views::hikaru_native_plugins::hikaru_opendms::rack_card::render_rack_card;
+use crate::views::hikaru_native_plugins::hikaru_opendynamics::{self, OPENDYNAMICS_CARD_WIDTH};
 use crate::views::hikaru_native_plugins::hikaru_openeq3;
 use crate::views::hikaru_native_plugins::hikaru_opengrid::{
     self, OPEN_GRID_COMPACT_CARD_WIDTH,
@@ -45,7 +46,12 @@ pub struct PluginEntry {
     pub label: &'static str,
 }
 
-pub const PLUGIN_CATALOG: [PluginEntry; 19] = [
+pub const PLUGIN_CATALOG: [PluginEntry; 20] = [
+    PluginEntry {
+        category: "Audio FX",
+        name: "Hikaru OpenDynamics",
+        label: "Hikaru OpenDynamics",
+    },
     PluginEntry {
         category: "Audio FX",
         name: "Hikaru OpenEQ+",
@@ -210,6 +216,7 @@ pub fn remove_device_slot(app: &mut AppState, track_idx: usize, slot_idx: usize)
 
     hikaru_openmodulation::clear_bay_for_slot(track_idx, slot_idx);
     hikaru_bit8::clear_slot_state(track_idx, slot_idx);
+    hikaru_opendynamics::cleanup_slot_state(track_idx, slot_idx);
     hikaru_freq_shifter_plus::clear_slot_state(track_idx, slot_idx);
     hikaru_openphaser_plus::clear_slot_state(track_idx, slot_idx);
     hikaru_openflanger_plus::clear_slot_state(track_idx, slot_idx);
@@ -227,6 +234,7 @@ pub fn remove_device_slot(app: &mut AppState, track_idx: usize, slot_idx: usize)
     if removed.external.is_some()
         || hikaru_opencomb::is_opencomb_name(&removed.name)
         || hikaru_bit8::is_bit8_name(&removed.name)
+        || hikaru_opendynamics::is_opendynamics_name(&removed.name)
         || hikaru_freq_shifter_plus::is_freq_shifter_plus_name(&removed.name)
         || hikaru_openphaser_plus::is_openphaser_plus_name(&removed.name)
         || hikaru_openflanger_plus::is_openflanger_plus_name(&removed.name)
@@ -613,6 +621,7 @@ pub fn load_device_preset_from_path(app: &mut AppState, track_idx: usize, path: 
                 );
                 if crate::views::hikaru_native_plugins::hikaru_opencomb::is_opencomb_name(&slot_name)
                     || crate::views::hikaru_native_plugins::hikaru_bit8::is_bit8_name(&slot_name)
+                    || crate::views::hikaru_native_plugins::hikaru_opendynamics::is_opendynamics_name(&slot_name)
                     || crate::views::hikaru_native_plugins::hikaru_freq_shifter_plus::is_freq_shifter_plus_name(&slot_name)
                     || crate::views::hikaru_native_plugins::hikaru_openphaser_plus::is_openphaser_plus_name(&slot_name)
                     || crate::views::hikaru_native_plugins::hikaru_openflanger_plus::is_openflanger_plus_name(&slot_name)
@@ -1532,6 +1541,9 @@ pub fn render(ui: &mut egui::Ui, app: &mut AppState) {
                                         name if hikaru_bit8::is_bit8_name(name) => {
                                             hikaru_bit8::card_width_for_slot(track_idx, slot_idx)
                                         }
+                                        name if hikaru_opendynamics::is_opendynamics_name(name) => {
+                                            OPENDYNAMICS_CARD_WIDTH
+                                        }
                                         name if hikaru_freq_shifter_plus::is_freq_shifter_plus_name(name) => {
                                             hikaru_freq_shifter_plus::card_width_for_slot(track_idx, slot_idx)
                                         }
@@ -1954,6 +1966,85 @@ pub fn render(ui: &mut egui::Ui, app: &mut AppState) {
                                     theme::TEXT_MUTED
                                 },
                                 1.5,
+                            );
+                            if close_resp.on_hover_text("Remove Device (Del)").clicked() {
+                                slot_to_remove = Some(slot_idx);
+                            }
+                        } else if hikaru_opendynamics::is_opendynamics_name(&slot.name) {
+                            let sb_rect = Rect::from_min_size(card_rect.min, vec2(22.0, card_rect.height()));
+                            let sb_out = render_bitwig_device_sidebar(
+                                ui,
+                                sb_rect,
+                                ("dyn_sb", track_idx, slot_idx),
+                                "DYNAMICS",
+                                slot.active,
+                                is_selected,
+                                slot.modulators_open,
+                            );
+                            if sb_out.toggled_power {
+                                let mut new_active = None;
+                                if let Some(t) = app.current_tracks_mut().get_mut(track_idx) {
+                                    if let Some(s) = t.effects.get_mut(slot_idx) {
+                                        s.active = !s.active;
+                                        new_active = Some(s.active);
+                                    }
+                                }
+                                if let (Some(et_idx), Some(active)) = (track_idx.checked_sub(1), new_active) {
+                                    app.audio_proxy.send(
+                                        crate::audio_proxy::GuiCommand::SetExternalPluginActive {
+                                            track_idx: et_idx,
+                                            slot_idx,
+                                            active,
+                                        },
+                                    );
+                                }
+                            }
+                            if sb_out.clicked_modulators {
+                                toggle_slot_modulators(app, track_idx, slot_idx);
+                            }
+                            if sb_out.clicked_title {
+                                app.selected_slot_index = slot_idx;
+                                app.matrix_state.selected_scene = None;
+                            }
+                            let mut body_rect = Rect::from_min_max(
+                                pos2(sb_rect.max.x + 2.0, card_rect.min.y + 2.0),
+                                pos2(card_rect.max.x - 2.0, card_rect.max.y - 2.0),
+                            );
+                            render_slot_modulator_bay(
+                                ui,
+                                app,
+                                track_idx,
+                                slot_idx,
+                                slot.modulators_open,
+                                &mut body_rect,
+                            );
+                            let mut body_ui = ui.new_child(
+                                egui::UiBuilder::new()
+                                    .max_rect(body_rect)
+                                    .layout(egui::Layout::top_down(egui::Align::Min)),
+                            );
+                            body_ui.set_clip_rect(body_rect.intersect(ui.clip_rect()));
+                            hikaru_opendynamics::render_opendynamics_body(&mut body_ui, app, track_idx, slot_idx);
+
+                            let close_r = Rect::from_min_size(
+                                pos2(card_rect.max.x - 14.0, card_rect.min.y + 2.0),
+                                vec2(12.0, 12.0),
+                            );
+                            let close_resp = ui.interact(
+                                close_r,
+                                ui.id().with(("dsp_close", slot_idx)),
+                                Sense::click(),
+                            );
+                            icons::paint_icon(
+                                ui.painter(),
+                                close_r.shrink(2.0),
+                                icons::X_CLOSE,
+                                if close_resp.hovered() {
+                                    Color32::WHITE
+                                } else {
+                                    Color32::from_rgba_unmultiplied(0x8C, 0x90, 0x9A, 150)
+                                },
+                                1.4,
                             );
                             if close_resp.on_hover_text("Remove Device (Del)").clicked() {
                                 slot_to_remove = Some(slot_idx);
@@ -2722,11 +2813,13 @@ pub fn render(ui: &mut egui::Ui, app: &mut AppState) {
                             }
                         }
 
-                        // Cadena anidada Wet FX (Hikaru Open8-Bit y Hikaru OpenFreqShifter+)
+                        // Cadena anidada Wet FX / Sc FX (Hikaru Open8-Bit, OpenFreqShifter+ y OpenDynamics)
                         if (hikaru_bit8::is_bit8_name(&slot.name)
                             && hikaru_bit8::is_wet_fx_open(track_idx, slot_idx))
                             || (hikaru_freq_shifter_plus::is_freq_shifter_plus_name(&slot.name)
                                 && hikaru_freq_shifter_plus::is_wet_fx_open(track_idx, slot_idx))
+                            || (hikaru_opendynamics::is_opendynamics_name(&slot.name)
+                                && hikaru_opendynamics::is_sc_fx_open(track_idx, slot_idx))
                         {
                             render_bit8_wet_fx_chain(ui, app, track_idx, slot_idx, card_h);
                         }

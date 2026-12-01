@@ -38,6 +38,8 @@ pub struct DspPluginNode {
     pub bit8_telemetry: Option<Arc<crate::effects::Bit8Telemetry>>,
     /// Telemetría lock-free Pre/Post para el analizador de espectro de `Hikaru OpenEQ+`.
     pub eq_plus_telemetry: Option<Arc<crate::effects::EqPlusTelemetry>>,
+    /// Telemetría lock-free para `Hikaru OpenDynamics` (medidores, GR e historial).
+    pub open_dynamics_telemetry: Option<Arc<crate::effects::OpenDynamicsTelemetry>>,
 }
 
 impl DspPluginNode {
@@ -51,6 +53,7 @@ impl DspPluginNode {
             tap: None,
             bit8_telemetry: None,
             eq_plus_telemetry: None,
+            open_dynamics_telemetry: None,
         }
     }
 
@@ -72,6 +75,14 @@ impl DspPluginNode {
     /// Adjunta telemetría Pre/Post dedicada para `Hikaru OpenEQ+`.
     pub fn set_eq_plus_telemetry(&mut self, telemetry: Option<Arc<crate::effects::EqPlusTelemetry>>) {
         self.eq_plus_telemetry = telemetry;
+    }
+
+    /// Adjunta telemetría dedicada para `Hikaru OpenDynamics`.
+    pub fn set_open_dynamics_telemetry(
+        &mut self,
+        telemetry: Option<Arc<crate::effects::OpenDynamicsTelemetry>>,
+    ) {
+        self.open_dynamics_telemetry = telemetry;
     }
 
     /// Latencia reportada por este nodo en samples (`0` cuando está en bypass).

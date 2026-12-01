@@ -542,6 +542,12 @@ fn build_catalog_items(discovered_plugins: &[PluginDescriptor]) -> Vec<BrowserIt
                 FX_ORANGE,
                 "Carrier ring modulator with multiple waveforms and dry/wet mix.",
             ),
+            "Hikaru OpenDynamics" | "OpenDynamics" | "Dynamics" => (
+                BrowserRailTab::AudioFx,
+                None,
+                FX_ORANGE,
+                "Dual-band dynamics processor (Low/High Ratio, Knee, Threshold), Peak/RMS detector, external Track Sidechain (PRE/POST) & nested Sc FX.",
+            ),
             "Hikaru Open8-Bit" | "Bit-8" => (
                 BrowserRailTab::AudioFx,
                 None,

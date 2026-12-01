@@ -59,6 +59,12 @@ pub struct BwCompatTarget {
 pub fn compatibility_targets() -> &'static [BwCompatTarget] {
     &[
         BwCompatTarget {
+            bitwig_name: "Dynamics",
+            canonical_uuid: None,
+            hikaru_slot_name: "Hikaru OpenDynamics",
+            category: "Audio FX",
+        },
+        BwCompatTarget {
             bitwig_name: "Bit-8",
             canonical_uuid: None,
             hikaru_slot_name: "Hikaru Open8-Bit",

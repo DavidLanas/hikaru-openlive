@@ -1639,6 +1639,57 @@ impl DmsVoicePool {
             }
         }
     }
+
+    /// Igual que `process_all_with_gains`, pero además acumula cada voz en
+    /// `per_track_interleaved[ti]` para que los dispositivos de sidechain (p. ej.
+    /// `Hikaru OpenDynamics`) puedan escuchar baterías OpenDMS por pista.
+    pub fn process_all_with_gains_and_per_track(
+        &mut self,
+        output_l: &mut [f32],
+        output_r: &mut [f32],
+        per_track_interleaved: &mut [Vec<f32>],
+        gains_l: &[f32; 16],
+        gains_r: &[f32; 16],
+        sr: f32,
+    ) {
+        let buf_len = output_l.len();
+        for v in self.voices.iter_mut() {
+            if !v.active {
+                continue;
+            }
+            let ti = v.track_idx.min(15);
+            let gl = gains_l[ti];
+            let gr = gains_r[ti];
+            if gl == 0.0 && gr == 0.0 {
+                for i in 0..buf_len {
+                    let (l, r) = v.process_frame(sr);
+                    let _ = (l, r, i);
+                }
+                continue;
+            }
+            let track_sc = per_track_interleaved.get_mut(ti);
+            match track_sc {
+                Some(buf) if buf.len() >= buf_len * 2 => {
+                    for i in 0..buf_len {
+                        let (l, r) = v.process_frame(sr);
+                        let sl = l * gl;
+                        let sr_s = r * gr;
+                        output_l[i] += sl;
+                        output_r[i] += sr_s;
+                        buf[i * 2] += sl;
+                        buf[i * 2 + 1] += sr_s;
+                    }
+                }
+                _ => {
+                    for i in 0..buf_len {
+                        let (l, r) = v.process_frame(sr);
+                        output_l[i] += l * gl;
+                        output_r[i] += r * gr;
+                    }
+                }
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -2167,6 +2218,9 @@ pub struct AudioEngine<'a> {
     track_pdc_delays: Vec<PdcDelayLine>,
     dms_pdc_delay: PdcDelayLine,
     current_pdc_latency: u32,
+    sc_pre_bufs: Vec<Vec<f32>>,
+    sc_post_bufs: Vec<Vec<f32>>,
+    sc_dms_track_bufs: Vec<Vec<f32>>,
 }
 
 /// Máximo de frames estéreo que soporta la compensación automática de latencia
@@ -2378,6 +2432,9 @@ impl<'a> AudioEngine<'a> {
             track_pdc_delays: (0..16).map(|_| PdcDelayLine::new()).collect(),
             dms_pdc_delay: PdcDelayLine::new(),
             current_pdc_latency: 0,
+            sc_pre_bufs: (0..16).map(|_| vec![0.0; MAX_TRACK_BUF]).collect(),
+            sc_post_bufs: (0..16).map(|_| vec![0.0; MAX_TRACK_BUF]).collect(),
+            sc_dms_track_bufs: (0..16).map(|_| vec![0.0; MAX_TRACK_BUF]).collect(),
         }
     }
 
@@ -2568,11 +2625,13 @@ impl<'a> AudioEngine<'a> {
             Box<dyn PluginInstance>,
             Option<std::sync::Arc<hikaru_dsp::effects::Bit8Telemetry>>,
             Option<std::sync::Arc<hikaru_dsp::effects::EqPlusTelemetry>>,
+            Option<std::sync::Arc<hikaru_dsp::effects::OpenDynamicsTelemetry>>,
         ),
         String,
     > {
         let mut bit8_telemetry = None;
         let mut eq_plus_telemetry = None;
+        let mut open_dynamics_telemetry = None;
         let instance: Box<dyn PluginInstance> = match name {
             "Hikaru OpenComb"
             | "OpenComb"
@@ -2648,9 +2707,22 @@ impl<'a> AudioEngine<'a> {
                 eq_plus_telemetry = Some(fx.telemetry());
                 Box::new(fx)
             }
+            "Hikaru OpenDynamics"
+            | "OpenDynamics"
+            | "Dynamics"
+            | "Hikaru Dynamics" => {
+                let fx = hikaru_dsp::effects::OpenDynamicsEffect::new(sample_rate);
+                open_dynamics_telemetry = Some(fx.telemetry());
+                Box::new(fx)
+            }
             _ => return Err(format!("Efecto nativo desconocido: {name}")),
         };
-        Ok((instance, bit8_telemetry, eq_plus_telemetry))
+        Ok((
+            instance,
+            bit8_telemetry,
+            eq_plus_telemetry,
+            open_dynamics_telemetry,
+        ))
     }
 
     pub fn load_native_effect(
@@ -2668,6 +2740,7 @@ impl<'a> AudioEngine<'a> {
         hikaru_plugin_host::tap::unregister_wet_fx_parent(track_idx, slot_idx);
         hikaru_dsp::effects::bit8::telemetry::unregister((track_idx, slot_idx));
         hikaru_dsp::effects::eq_plus::telemetry::unregister((track_idx, slot_idx));
+        hikaru_dsp::effects::open_dynamics::telemetry_reg::unregister((track_idx, slot_idx));
 
         let sample_rate = self.sample_rate;
         let chain = &mut self.track_effects[track_idx];
@@ -2677,7 +2750,7 @@ impl<'a> AudioEngine<'a> {
             return Ok(());
         }
 
-        let (instance, bit8_telemetry, eq_plus_telemetry) =
+        let (instance, bit8_telemetry, eq_plus_telemetry, open_dynamics_telemetry) =
             Self::instantiate_native_effect(sample_rate, name)?;
 
         let mut node = hikaru_dsp::DspPluginNode::new(
@@ -2699,6 +2772,13 @@ impl<'a> AudioEngine<'a> {
                 std::sync::Arc::clone(&telem),
             );
             node.set_eq_plus_telemetry(Some(telem));
+        }
+        if let Some(telem) = open_dynamics_telemetry {
+            hikaru_dsp::effects::open_dynamics::telemetry_reg::register(
+                (track_idx, slot_idx),
+                std::sync::Arc::clone(&telem),
+            );
+            node.set_open_dynamics_telemetry(Some(telem));
         }
         let insert_pos = chain
             .iter()
@@ -2734,6 +2814,11 @@ impl<'a> AudioEngine<'a> {
                 .downcast_mut::<hikaru_dsp::effects::FreqShifterPlusEffect>()
                 .map(|fx| fx as &mut dyn hikaru_dsp::effects::WetFxChainHost);
         }
+        if any.is::<hikaru_dsp::effects::OpenDynamicsEffect>() {
+            return any
+                .downcast_mut::<hikaru_dsp::effects::OpenDynamicsEffect>()
+                .map(|fx| fx as &mut dyn hikaru_dsp::effects::WetFxChainHost);
+        }
         None
     }
 
@@ -2747,7 +2832,7 @@ impl<'a> AudioEngine<'a> {
         if track_idx >= 16 {
             return Err(format!("Índice de pista fuera de rango: {track_idx}"));
         }
-        let (instance, bit8_telemetry, _eq_plus_telemetry) =
+        let (instance, bit8_telemetry, _eq_plus_telemetry, _dyn_telemetry) =
             Self::instantiate_native_effect(self.sample_rate, name)?;
         let mut node = hikaru_dsp::DspPluginNode::new(
             name.to_string(),
@@ -2932,6 +3017,7 @@ impl<'a> AudioEngine<'a> {
             hikaru_plugin_host::tap::unregister_wet_fx_parent(track_idx, n.slot_idx);
             hikaru_dsp::effects::bit8::telemetry::unregister((track_idx, n.slot_idx));
             hikaru_dsp::effects::eq_plus::telemetry::unregister((track_idx, n.slot_idx));
+            hikaru_dsp::effects::open_dynamics::telemetry_reg::unregister((track_idx, n.slot_idx));
         }
         hikaru_plugin_host::tap::unregister(hikaru_plugin_host::tap::TapKey::Slot(
             track_idx, slot_idx,
@@ -2939,6 +3025,7 @@ impl<'a> AudioEngine<'a> {
         hikaru_plugin_host::tap::unregister_wet_fx_parent(track_idx, slot_idx);
         hikaru_dsp::effects::bit8::telemetry::unregister((track_idx, slot_idx));
         hikaru_dsp::effects::eq_plus::telemetry::unregister((track_idx, slot_idx));
+        hikaru_dsp::effects::open_dynamics::telemetry_reg::unregister((track_idx, slot_idx));
 
         if let Some(pos) = chain.iter().position(|n| n.slot_idx == slot_idx) {
             chain.remove(pos);
@@ -2960,6 +3047,12 @@ impl<'a> AudioEngine<'a> {
             }
             if let Some(telem) = &n.eq_plus_telemetry {
                 hikaru_dsp::effects::eq_plus::telemetry::register(
+                    (track_idx, n.slot_idx),
+                    std::sync::Arc::clone(telem),
+                );
+            }
+            if let Some(telem) = &n.open_dynamics_telemetry {
+                hikaru_dsp::effects::open_dynamics::telemetry_reg::register(
                     (track_idx, n.slot_idx),
                     std::sync::Arc::clone(telem),
                 );
@@ -3006,6 +3099,7 @@ impl<'a> AudioEngine<'a> {
             hikaru_plugin_host::tap::unregister_wet_fx_parent(from_track, n.slot_idx);
             hikaru_dsp::effects::bit8::telemetry::unregister((from_track, n.slot_idx));
             hikaru_dsp::effects::eq_plus::telemetry::unregister((from_track, n.slot_idx));
+            hikaru_dsp::effects::open_dynamics::telemetry_reg::unregister((from_track, n.slot_idx));
         }
         let mut node = self.track_effects[from_track].remove(pos);
 
@@ -3027,6 +3121,12 @@ impl<'a> AudioEngine<'a> {
                     std::sync::Arc::clone(telem),
                 );
             }
+            if let Some(telem) = &n.open_dynamics_telemetry {
+                hikaru_dsp::effects::open_dynamics::telemetry_reg::register(
+                    (from_track, n.slot_idx),
+                    std::sync::Arc::clone(telem),
+                );
+            }
         }
 
         // Desplazar slots en pista destino >= to_slot e insertar el nodo movido
@@ -3037,6 +3137,7 @@ impl<'a> AudioEngine<'a> {
             hikaru_plugin_host::tap::unregister_wet_fx_parent(to_track, n.slot_idx);
             hikaru_dsp::effects::bit8::telemetry::unregister((to_track, n.slot_idx));
             hikaru_dsp::effects::eq_plus::telemetry::unregister((to_track, n.slot_idx));
+            hikaru_dsp::effects::open_dynamics::telemetry_reg::unregister((to_track, n.slot_idx));
         }
         for n in self.track_effects[to_track].iter_mut() {
             if n.slot_idx >= to_slot {
@@ -3060,6 +3161,12 @@ impl<'a> AudioEngine<'a> {
             }
             if let Some(telem) = &n.eq_plus_telemetry {
                 hikaru_dsp::effects::eq_plus::telemetry::register(
+                    (to_track, n.slot_idx),
+                    std::sync::Arc::clone(telem),
+                );
+            }
+            if let Some(telem) = &n.open_dynamics_telemetry {
+                hikaru_dsp::effects::open_dynamics::telemetry_reg::register(
                     (to_track, n.slot_idx),
                     std::sync::Arc::clone(telem),
                 );
@@ -5657,11 +5764,19 @@ impl<'a> AudioEngine<'a> {
             if self.dms_scratch_r.len() < buf_frames {
                 self.dms_scratch_r.resize(buf_frames, 0.0);
             }
+            let need_interleaved = buf_frames * 2;
+            for sc_dms in self.sc_dms_track_bufs.iter_mut() {
+                if sc_dms.len() < need_interleaved {
+                    sc_dms.resize(need_interleaved, 0.0);
+                }
+                sc_dms[..need_interleaved].fill(0.0);
+            }
             self.dms_scratch_l[..buf_frames].fill(0.0);
             self.dms_scratch_r[..buf_frames].fill(0.0);
-            self.dms_voice_pool.process_all_with_gains(
+            self.dms_voice_pool.process_all_with_gains_and_per_track(
                 &mut self.dms_scratch_l[..buf_frames],
                 &mut self.dms_scratch_r[..buf_frames],
+                &mut self.sc_dms_track_bufs,
                 &dms_gain_l,
                 &dms_gain_r,
                 self.sample_rate,
@@ -6050,22 +6165,71 @@ impl<'a> AudioEngine<'a> {
                 }
             }
 
-            // Paso 1: procesar cadenas de efectos externos (VST3/CLAP) in-place sobre
+            // Snapshot PRE-FX de todas las pistas para Sidechain (incluyendo baterías OpenDMS).
+            for t in 0..16 {
+                if self.sc_pre_bufs[t].len() < buf_len {
+                    self.sc_pre_bufs[t].resize(buf_len, 0.0);
+                }
+                if self.sc_post_bufs[t].len() < buf_len {
+                    self.sc_post_bufs[t].resize(buf_len, 0.0);
+                }
+                let src = &self.track_output_bufs[t][..buf_len];
+                let dms = &self.sc_dms_track_bufs[t][..buf_len];
+                let dst = &mut self.sc_pre_bufs[t][..buf_len];
+                for i in 0..buf_len {
+                    dst[i] = src[i] + dms[i];
+                }
+            }
+
+            // Paso 1: procesar cadenas de efectos (VST3/CLAP/Nativos) in-place sobre
             // `track_output_bufs[t]`, pasando el transporte real del proyecto (BPM,
             // posición en beats/samples, compás, firma y loop) a cada plugin.
             for t in 0..16 {
-                if self.track_effects[t].is_empty() {
-                    continue;
-                }
-                let mut upstream_latency = 0u32;
-                let mut audio_buffer = AudioBuffer::new(&mut self.track_output_bufs[t][..buf_len]);
-                for node in self.track_effects[t].iter_mut() {
-                    if node.is_active {
-                        let host_t = build_host_transport(&transport, frame_start, upstream_latency);
-                        node.set_transport(host_t);
-                        node.process(&mut audio_buffer, &self.track_midi_events[t]);
-                        upstream_latency = upstream_latency.saturating_add(node.latency_samples());
+                if !self.track_effects[t].is_empty() {
+                    let mut upstream_latency = 0u32;
+                    let mut audio_buffer = AudioBuffer::new(&mut self.track_output_bufs[t][..buf_len]);
+                    for node in self.track_effects[t].iter_mut() {
+                        if node.is_active {
+                            let host_t = build_host_transport(&transport, frame_start, upstream_latency);
+                            node.set_transport(host_t);
+                            if let Some(any) = node.instance.as_any_mut() {
+                                if let Some(dyn_fx) =
+                                    any.downcast_mut::<hikaru_dsp::effects::OpenDynamicsEffect>()
+                                {
+                                    let sc_slice = match dyn_fx.sidechain_source() {
+                                        hikaru_dsp::effects::SidechainSource::DeviceInput => None,
+                                        hikaru_dsp::effects::SidechainSource::Track {
+                                            track_idx: src_t,
+                                            post_fx,
+                                        } => {
+                                            let st = src_t.min(15);
+                                            if post_fx && st != t {
+                                                Some(&self.sc_post_bufs[st][..buf_len])
+                                            } else {
+                                                Some(&self.sc_pre_bufs[st][..buf_len])
+                                            }
+                                        }
+                                    };
+                                    dyn_fx.process_with_sidechain(&mut audio_buffer, sc_slice);
+                                    if let Some(tap) = &node.tap {
+                                        tap.publish(audio_buffer.samples);
+                                        tap.mix_monitor_into(audio_buffer.samples);
+                                    }
+                                    upstream_latency =
+                                        upstream_latency.saturating_add(node.latency_samples());
+                                    continue;
+                                }
+                            }
+                            node.process(&mut audio_buffer, &self.track_midi_events[t]);
+                            upstream_latency = upstream_latency.saturating_add(node.latency_samples());
+                        }
                     }
+                }
+                let src = &self.track_output_bufs[t][..buf_len];
+                let dms = &self.sc_dms_track_bufs[t][..buf_len];
+                let dst = &mut self.sc_post_bufs[t][..buf_len];
+                for i in 0..buf_len {
+                    dst[i] = src[i] + dms[i];
                 }
             }
 
@@ -6186,8 +6350,18 @@ impl<'a> AudioEngine<'a> {
             let frame_start = self.transport.sample_count;
             let any_solo = self.track_solos.iter().any(|s| s.load(Ordering::Relaxed));
             for t in 0..16 {
+                if self.sc_pre_bufs[t].len() < buf_len {
+                    self.sc_pre_bufs[t].resize(buf_len, 0.0);
+                }
+                if self.sc_post_bufs[t].len() < buf_len {
+                    self.sc_post_bufs[t].resize(buf_len, 0.0);
+                }
+                let dms = &self.sc_dms_track_bufs[t][..buf_len];
+                self.sc_pre_bufs[t][..buf_len].copy_from_slice(dms);
+
                 let has_active_external = self.track_effects[t].iter().any(|n| n.is_active);
                 if !has_active_external {
+                    self.sc_post_bufs[t][..buf_len].copy_from_slice(dms);
                     self.track_peak_bits[t].store(0.0f32.to_bits(), Ordering::Relaxed);
                     continue;
                 }
@@ -6203,9 +6377,44 @@ impl<'a> AudioEngine<'a> {
                         if node.is_active {
                             let host_t = build_host_transport(&transport, frame_start, upstream_latency);
                             node.set_transport(host_t);
+                            if let Some(any) = node.instance.as_any_mut() {
+                                if let Some(dyn_fx) =
+                                    any.downcast_mut::<hikaru_dsp::effects::OpenDynamicsEffect>()
+                                {
+                                    let sc_slice = match dyn_fx.sidechain_source() {
+                                        hikaru_dsp::effects::SidechainSource::DeviceInput => None,
+                                        hikaru_dsp::effects::SidechainSource::Track {
+                                            track_idx: src_t,
+                                            post_fx,
+                                        } => {
+                                            let st = src_t.min(15);
+                                            if post_fx && st != t {
+                                                Some(&self.sc_post_bufs[st][..buf_len])
+                                            } else {
+                                                Some(&self.sc_pre_bufs[st][..buf_len])
+                                            }
+                                        }
+                                    };
+                                    dyn_fx.process_with_sidechain(&mut audio_buffer, sc_slice);
+                                    if let Some(tap) = &node.tap {
+                                        tap.publish(audio_buffer.samples);
+                                        tap.mix_monitor_into(audio_buffer.samples);
+                                    }
+                                    upstream_latency =
+                                        upstream_latency.saturating_add(node.latency_samples());
+                                    continue;
+                                }
+                            }
                             node.process(&mut audio_buffer, &self.track_midi_events[t]);
                             upstream_latency = upstream_latency.saturating_add(node.latency_samples());
                         }
+                    }
+                }
+                {
+                    let dms = &self.sc_dms_track_bufs[t][..buf_len];
+                    let dst = &mut self.sc_post_bufs[t][..buf_len];
+                    for i in 0..buf_len {
+                        dst[i] = track_buf[i] + dms[i];
                     }
                 }
                 let vol = f32::from_bits(self.track_volumes[t].load(Ordering::Relaxed));
@@ -7877,5 +8086,56 @@ mod tests {
             .expect("debe crearse MidiClipInstance grabado");
         assert!(rec_clip.is_playing);
         assert_eq!(rec_clip.notes.len(), 1);
+    }
+
+    #[test]
+    fn open_dynamics_sidechains_across_tracks() {
+        let mut engine = test_engine();
+        engine.set_mode(EngineMode::OpenLive);
+        // Track 0: fuerte señal de batería (0.9)
+        engine.add_clip(1, 0, 0, vec![0.9f32; 44100 * 2], 0.0, 0.0, 0.0, 2, true);
+        // Track 1: señal suave de bajo/pad (0.1)
+        engine.add_clip(2, 1, 0, vec![0.1f32; 44100 * 2], 0.0, 0.0, 0.0, 2, true);
+        engine.trigger_clip(0, 0);
+        engine.trigger_clip(1, 0);
+
+        engine
+            .load_native_effect(1, 0, "Hikaru OpenDynamics")
+            .expect("carga OpenDynamics");
+        // Configurar sidechain desde Track 0 PRE, Hi Threshold -24 dB, Hi Ratio 10:1, Attack rápido
+        let sc_norm = hikaru_dsp::effects::SidechainSource::Track {
+            track_idx: 0,
+            post_fx: false,
+        }
+        .to_norm();
+        engine.set_external_plugin_param(1, 0, hikaru_dsp::effects::DYN_PARAM_SC_SOURCE, sc_norm);
+        engine.set_external_plugin_param(
+            1,
+            0,
+            hikaru_dsp::effects::DYN_PARAM_HI_THRESH,
+            (-24.0 - hikaru_dsp::effects::DYN_MIN_THRESH_DB)
+                / (hikaru_dsp::effects::DYN_MAX_THRESH_DB - hikaru_dsp::effects::DYN_MIN_THRESH_DB),
+        );
+        engine.set_external_plugin_param(
+            1,
+            0,
+            hikaru_dsp::effects::DYN_PARAM_HI_RATIO,
+            hikaru_dsp::effects::ratio_to_norm(10.0),
+        );
+        engine.set_external_plugin_param(1, 0, hikaru_dsp::effects::DYN_PARAM_HI_KNEE, 0.0);
+        engine.set_external_plugin_param(1, 0, hikaru_dsp::effects::DYN_PARAM_ATTACK_MS, 0.05);
+
+        engine.play();
+        let mut out = vec![0.0f32; 1024 * 2];
+        for _ in 0..4 {
+            engine.process(&mut AudioBuffer::new(&mut out));
+        }
+
+        // Track 1 debería haber sido duckeado muy por debajo de 0.1
+        let track1_peak = f32::from_bits(engine.track_peak_bits[1].load(Ordering::Relaxed));
+        assert!(
+            track1_peak < 0.02,
+            "Track 1 debe duckearse por sidechain desde Track 0 (peak={track1_peak})"
+        );
     }
 }

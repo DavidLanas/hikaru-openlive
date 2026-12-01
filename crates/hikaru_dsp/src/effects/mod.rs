@@ -6,6 +6,7 @@ pub mod eq_plus;
 pub mod filter;
 pub mod freq_shifter_plus;
 pub mod opencomb;
+pub mod open_dynamics;
 pub mod phaser;
 pub mod phaser_plus;
 pub mod flanger;
@@ -74,6 +75,16 @@ pub use opencomb::{
     format_freq_label, freq_hz_to_note_label, OpenCombFilter, OpenCombParams,
     OPENCOMB_DEFAULT_FREQ_HZ, OPENCOMB_MAX_FREQ_HZ, OPENCOMB_MIN_FREQ_HZ, OPENCOMB_PARAM_COUNT,
     OPENCOMB_PARAM_FEEDBACK, OPENCOMB_PARAM_FREQ, OPENCOMB_PARAM_MIX,
+};
+pub use open_dynamics::{
+    format_ratio_label, norm_to_ratio, ratio_to_norm, DetectorMode, OpenDynamicsEffect,
+    OpenDynamicsParams, OpenDynamicsTelemetry, OpenDynamicsTelemetrySnapshot, SidechainSource,
+    DYN_DISPLAY_HISTORY, DYN_MAX_ATTACK_MS, DYN_MAX_GAIN_DB, DYN_MAX_KNEE_DB,
+    DYN_MAX_RELEASE_MS, DYN_MAX_THRESH_DB, DYN_MIN_ATTACK_MS, DYN_MIN_GAIN_DB,
+    DYN_MIN_RELEASE_MS, DYN_MIN_THRESH_DB, DYN_PARAM_ATTACK_MS, DYN_PARAM_COUNT,
+    DYN_PARAM_DETECTOR_MODE, DYN_PARAM_HI_KNEE, DYN_PARAM_HI_RATIO, DYN_PARAM_HI_THRESH,
+    DYN_PARAM_LO_KNEE, DYN_PARAM_LO_RATIO, DYN_PARAM_LO_THRESH, DYN_PARAM_OUTPUT_DB,
+    DYN_PARAM_RELEASE_MS, DYN_PARAM_SC_GAIN_DB, DYN_PARAM_SC_SOURCE,
 };
 pub use phaser::Phaser;
 pub use phaser_plus::{

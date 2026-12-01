@@ -61,6 +61,7 @@
 pub mod hikaru_bit8;
 pub mod hikaru_freq_shifter_plus;
 pub mod hikaru_opendms;
+pub mod hikaru_opendynamics;
 pub mod hikaru_openeq3;
 pub mod hikaru_openflanger_plus;
 pub mod hikaru_opengrid;
