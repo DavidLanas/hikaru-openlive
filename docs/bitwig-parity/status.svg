@@ -74,13 +74,13 @@
 <text x="299.6" y="203.1" font-size="18" font-weight="600" fill="#F1EFE8">56%</text>
 <text x="299.6" y="215.6" font-size="9.5" fill="#B4B2A9">14 of 25 done</text>
 </g>
-<g><title>Built-in Devices &amp; FX: 22 done, 1 in progress, 127 planned</title>
+<g><title>Built-in Devices &amp; FX: 22 done, 2 in progress, 126 planned</title>
 <clipPath id="b5"><rect x="1.5" y="304.5" width="142.1" height="174.0" rx="6"/></clipPath>
 <g clip-path="url(#b5)">
 <rect x="1.5" y="304.5" width="142.1" height="174.0" fill="#2C2C2A"/>
 <rect x="1.5" y="304.5" width="20.8" height="174.0" fill="#1D9E75" fill-opacity="0.25"/>
 <rect x="1.5" y="472.5" width="20.8" height="6" fill="#1D9E75"/>
-<rect x="22.3" y="472.5" width="0.9" height="6" fill="#EF9F27"/>
+<rect x="22.3" y="472.5" width="1.9" height="6" fill="#EF9F27"/>
 </g>
 <text x="9.5" y="325.5" font-size="13" font-weight="600" fill="#F1EFE8">Built-in Devices &amp;</text>
 <text x="9.5" y="340.5" font-size="13" font-weight="600" fill="#F1EFE8">FX</text>
